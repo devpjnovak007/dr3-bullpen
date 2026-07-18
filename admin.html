@@ -1,0 +1,356 @@
+<!doctype html>
+<!--
+  DR3 BULLPEN TRACKER — ADMIN
+  Standalone page. NOT part of the Kajabi app. Do not publish it publicly.
+  It talks to Supabase with the same publishable key as the main app, then
+  calls admin-only RPCs. Every privileged action is gated server-side by
+  is_admin(), so this page is safe even if the URL leaks — a non-admin who
+  opens it can't sign in and can't call anything.
+
+  Run admin_setup.sql first, and add the admin's user_id to public.admins.
+-->
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>DR3 Bullpen — Admin</title>
+    <style>
+      :root {
+        --pink: #d72a9a;
+        --pink-dark: #a81f78;
+        --bg: #0e0e10;
+        --panel: #17171a;
+        --panel2: #1f1f23;
+        --line: #2c2c31;
+        --muted: #999;
+      }
+      * { box-sizing: border-box; margin: 0; padding: 0; }
+      body {
+        background: var(--bg);
+        color: #fff;
+        font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+        font-size: 15px;
+        padding: 1.25rem;
+      }
+      .wrap { max-width: 1000px; margin: 0 auto; }
+      h1 { font-size: 1.15rem; letter-spacing: 0.02em; }
+      h1 span { color: var(--pink); }
+      .muted { color: var(--muted); }
+      .card {
+        background: var(--panel);
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        padding: 1.25rem;
+      }
+      .login { max-width: 360px; margin: 8vh auto 0; }
+      label {
+        display: block;
+        text-transform: uppercase;
+        letter-spacing: 0.08em;
+        font-size: 0.62rem;
+        color: var(--muted);
+        margin: 0.75rem 0 0.3rem;
+      }
+      input {
+        width: 100%;
+        background: var(--panel2);
+        border: 1px solid var(--line);
+        color: #fff;
+        padding: 0.55rem 0.65rem;
+        border-radius: 6px;
+        font-size: 0.9rem;
+      }
+      input:focus { outline: none; border-color: var(--pink); }
+      input.mini { width: 5rem; text-align: center; padding: 0.4rem; }
+      button {
+        background: var(--pink);
+        border: none;
+        color: #fff;
+        padding: 0.55rem 0.9rem;
+        border-radius: 6px;
+        font-weight: 700;
+        font-size: 0.85rem;
+        cursor: pointer;
+      }
+      button:hover { background: var(--pink-dark); }
+      button.ghost {
+        background: transparent;
+        border: 1px solid var(--line);
+        color: var(--muted);
+        font-weight: 600;
+      }
+      button.ghost:hover { border-color: var(--pink); color: #fff; }
+      button.danger { background: transparent; border: 1px solid #7a2020; color: #e98; }
+      button.danger:hover { background: #2a1414; }
+      .row-top {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        margin-bottom: 1rem;
+        gap: 1rem;
+        flex-wrap: wrap;
+      }
+      .note {
+        font-size: 0.75rem;
+        color: var(--muted);
+        background: var(--panel2);
+        border: 1px solid var(--line);
+        border-left: 3px solid var(--pink);
+        padding: 0.6rem 0.8rem;
+        border-radius: 6px;
+        margin-bottom: 1rem;
+      }
+      table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
+      th, td {
+        text-align: left;
+        padding: 0.6rem 0.5rem;
+        border-bottom: 1px solid var(--line);
+        vertical-align: middle;
+      }
+      th {
+        text-transform: uppercase;
+        letter-spacing: 0.06em;
+        font-size: 0.62rem;
+        color: var(--muted);
+      }
+      td.num { text-align: right; font-variant-numeric: tabular-nums; }
+      .email { font-weight: 600; }
+      .sub { color: var(--muted); font-size: 0.72rem; }
+      .msg { font-size: 0.8rem; color: var(--muted); min-height: 1.1rem; margin-top: 0.5rem; }
+      .msg.err { color: #e98; }
+      .actions { display: flex; gap: 0.4rem; align-items: center; }
+      .hidden { display: none; }
+      @media (max-width: 640px) {
+        th.hide-sm, td.hide-sm { display: none; }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+      <!-- ===== LOGIN ===== -->
+      <div id="login" class="card login">
+        <h1>DR3 <span>ADMIN</span></h1>
+        <p class="muted" style="font-size: 0.8rem; margin-top: 0.4rem">
+          Restricted. Admin sign-in required.
+        </p>
+        <label for="email">Email</label>
+        <input id="email" type="email" autocomplete="username" />
+        <label for="pw">Password</label>
+        <input id="pw" type="password" autocomplete="current-password" />
+        <button id="signin" style="width: 100%; margin-top: 1rem">Sign in</button>
+        <p id="login-msg" class="msg"></p>
+      </div>
+
+      <!-- ===== PANEL ===== -->
+      <div id="panel" class="hidden">
+        <div class="row-top">
+          <h1>DR3 <span>ADMIN</span> — Users</h1>
+          <div class="actions">
+            <button class="ghost" id="refresh">Refresh</button>
+            <button class="ghost" id="signout">Sign out</button>
+          </div>
+        </div>
+
+        <div class="note">
+          Password resets, email changes, and full account deletion are done in the
+          <strong>Supabase dashboard</strong> (Authentication &gt; Users). This page
+          sets per-user limits and can wipe a user's app data (sessions/pitches/videos).
+        </div>
+
+        <div class="card">
+          <table>
+            <thead>
+              <tr>
+                <th>User</th>
+                <th class="num">Sessions</th>
+                <th class="num hide-sm">Pitches</th>
+                <th class="num">Max&nbsp;sessions</th>
+                <th class="num">Max&nbsp;pitches/session</th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody id="rows">
+              <tr><td colspan="6" class="muted">Loading…</td></tr>
+            </tbody>
+          </table>
+          <p id="panel-msg" class="msg"></p>
+        </div>
+      </div>
+    </div>
+
+    <script type="module">
+      import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+
+      // same project + publishable key as the main app (safe to expose)
+      const SUPABASE_URL = "https://kcwnmsylomqthynysnkj.supabase.co";
+      const SUPABASE_PUBLISHABLE_KEY =
+        "sb_publishable_oQKjMdOMdlYTZ84Tub8bhw_B-p_ScmL";
+      const supabase = createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY);
+
+      // default email prefill for convenience; editable so any admin can sign
+      // in. (Email is not a secret; the password + is_admin check are the gate.)
+      const ADMIN_EMAIL = "coachkarl@dr3fastpitch.com";
+
+      const $ = (id) => document.getElementById(id);
+      const esc = (s) =>
+        String(s == null ? "" : s).replace(/[&<>"]/g, (c) =>
+          ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c])
+        );
+
+      $("email").value = ADMIN_EMAIL; // fixed, read-only
+
+      function show(which) {
+        $("login").classList.toggle("hidden", which !== "login");
+        $("panel").classList.toggle("hidden", which !== "panel");
+      }
+
+      // ---- sign in ----
+      $("signin").addEventListener("click", signIn);
+      $("pw").addEventListener("keydown", (e) => {
+        if (e.key === "Enter") signIn();
+      });
+
+      async function signIn() {
+        const msg = $("login-msg");
+        msg.classList.remove("err");
+        msg.textContent = "Signing in…";
+        const { error } = await supabase.auth.signInWithPassword({
+          email: $("email").value.trim(),
+          password: $("pw").value,
+        });
+        if (error) {
+          msg.classList.add("err");
+          msg.textContent = error.message;
+          return;
+        }
+        await gate();
+      }
+
+      // ---- confirm the signed-in account is actually an admin ----
+      async function gate() {
+        const { data, error } = await supabase.rpc("is_current_user_admin");
+        if (error || !data) {
+          await supabase.auth.signOut();
+          show("login");
+          const msg = $("login-msg");
+          msg.classList.add("err");
+          msg.textContent = "That account is not an admin.";
+          return;
+        }
+        show("panel");
+        loadUsers();
+      }
+
+      // ---- load users ----
+      $("refresh").addEventListener("click", loadUsers);
+      $("signout").addEventListener("click", async () => {
+        await supabase.auth.signOut();
+        $("pw").value = "";
+        show("login");
+      });
+
+      async function loadUsers() {
+        const body = $("rows");
+        $("panel-msg").textContent = "";
+        body.innerHTML = '<tr><td colspan="6" class="muted">Loading…</td></tr>';
+        const { data, error } = await supabase.rpc("admin_list_users");
+        if (error) {
+          body.innerHTML =
+            '<tr><td colspan="6" class="muted">' + esc(error.message) + "</td></tr>";
+          return;
+        }
+        if (!data || !data.length) {
+          body.innerHTML = '<tr><td colspan="6" class="muted">No users.</td></tr>';
+          return;
+        }
+        body.innerHTML = data
+          .map((u) => {
+            const created = u.created_at
+              ? new Date(u.created_at).toLocaleDateString()
+              : "";
+            return (
+              '<tr data-uid="' + esc(u.user_id) + '">' +
+              '<td><div class="email">' + esc(u.email) + "</div>" +
+              '<div class="sub">joined ' + esc(created) + "</div></td>" +
+              '<td class="num">' + u.session_count + "</td>" +
+              '<td class="num hide-sm">' + u.pitch_count + "</td>" +
+              '<td class="num"><input class="mini" data-f="sessions" type="number" min="0" value="' +
+              u.max_sessions + '"></td>' +
+              '<td class="num"><input class="mini" data-f="pitches" type="number" min="0" value="' +
+              u.max_pitches_per_session + '"></td>' +
+              '<td class="actions">' +
+              '<button data-act="save">Save</button>' +
+              '<button class="danger" data-act="wipe">Wipe data</button>' +
+              "</td></tr>"
+            );
+          })
+          .join("");
+      }
+
+      // ---- row actions (save limits / wipe data) ----
+      $("rows").addEventListener("click", async (e) => {
+        const btn = e.target.closest("button");
+        if (!btn) return;
+        const tr = btn.closest("tr");
+        const uid = tr.getAttribute("data-uid");
+        const msg = $("panel-msg");
+        msg.classList.remove("err");
+
+        if (btn.getAttribute("data-act") === "save") {
+          const sessions = parseInt(
+            tr.querySelector('[data-f="sessions"]').value, 10
+          );
+          const pitches = parseInt(
+            tr.querySelector('[data-f="pitches"]').value, 10
+          );
+          if (isNaN(sessions) || isNaN(pitches)) {
+            msg.classList.add("err");
+            msg.textContent = "Enter valid numbers.";
+            return;
+          }
+          btn.disabled = true;
+          const { error } = await supabase.rpc("admin_set_limits", {
+            p_user_id: uid,
+            p_max_sessions: sessions,
+            p_max_pitches: pitches,
+          });
+          btn.disabled = false;
+          msg.textContent = error ? error.message : "Limits saved ✓";
+          if (error) msg.classList.add("err");
+          return;
+        }
+
+        if (btn.getAttribute("data-act") === "wipe") {
+          const email = tr.querySelector(".email").textContent;
+          if (
+            !confirm(
+              "Delete ALL sessions, pitches, and videos for " +
+                email +
+                "?\n\nThis cannot be undone. The account itself is NOT deleted."
+            )
+          )
+            return;
+          btn.disabled = true;
+          const { error } = await supabase.rpc("admin_delete_user_data", {
+            p_user_id: uid,
+          });
+          btn.disabled = false;
+          if (error) {
+            msg.classList.add("err");
+            msg.textContent = error.message;
+          } else {
+            msg.textContent = "Data wiped ✓";
+            loadUsers();
+          }
+        }
+      });
+
+      // ---- restore session on reload ----
+      (async () => {
+        const { data } = await supabase.auth.getSession();
+        if (data.session) await gate();
+        else show("login");
+      })();
+    </script>
+  </body>
+</html>
