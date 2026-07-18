@@ -1,0 +1,3145 @@
+<!doctype html>
+<!--
+  ===========================================================================
+  DR3 BULLPEN TRACKER  —  single-file web app (HTML + CSS + JS in one page)
+
+  WHAT IT IS
+    A softball/fastpitch "bullpen" pitch-location tracker. The pitcher (or a
+    coach) taps a 4x4-ish board to log each pitch's zone + result, picks a
+    pitch type, then saves the session and reviews stats, trends, and reports.
+
+  AUTH + DATA
+    Supabase email/password auth, protected by Row Level Security (RLS) so a
+    user only ever reads/writes their own rows. Data lives in three Supabase
+    tables:
+      - sessions        one row per saved bullpen/game (date, type, notes, ...)
+      - pitches         one row per logged pitch (zone, is_strike, type, x/y)
+      - session_videos  optional iCloud video links attached to a session
+
+  VIEWS (one ".view" div is ".active" at a time)
+      - landing   marketing splash with a single call-to-action
+      - auth      sign in / create account
+      - app       the live tracker (board, stats, timer, history, trends)
+      - summary   per-session review (also reused for saved-session detail)
+    Plus a public, read-only SHARE MODE reached via ?share=<token> in the URL,
+    which renders a single shared bullpen with no login (data from an RPC).
+
+  LAYOUT OF THIS FILE
+      <style>   all CSS, grouped by section header comments
+      <body>    the four view divs + three modals (pitch / session / video)
+      <script type="module">  all logic, grouped by CONFIG/AUTH/TRACKER/...
+  ===========================================================================
+-->
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>DR3 Fastpitch | Bullpen Tracker</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+    <style>
+      * {
+        box-sizing: border-box;
+        margin: 0;
+        padding: 0;
+        -webkit-tap-highlight-color: transparent;
+      }
+      /* theme palette: dark background with the DR3 pink as the single accent.
+         change --pink (and --pink-dark for the hover state) to re-brand. */
+      :root {
+        --bg: #0a0a0a; /* page background (near-black) */
+        --panel: #141414; /* card / panel surface */
+        --panel2: #1c1c1c; /* slightly raised surface (zones, inputs) */
+        --line: #2a2a2a; /* hairline borders + grid gaps */
+        --pink: #d72a9a; /* brand accent (strikes, links, highlights) */
+        --pink-dark: #b0227e; /* accent hover/active state */
+        --muted: #999999; /* secondary text */
+        --dim: #777777; /* tertiary text + ball-zone dots */
+        --white: #ffffff;
+      }
+      body {
+        background: var(--bg);
+        color: var(--white);
+        font-family:
+          -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica,
+          Arial, sans-serif;
+        -webkit-font-smoothing: antialiased;
+        min-height: 100vh;
+      }
+      .view {
+        display: none;
+      }
+      .view.active {
+        display: block;
+      }
+
+      /* ---------- LANDING ---------- */
+      .view.active.landing {
+        min-height: 100vh;
+        display: flex;
+        flex-direction: column;
+      }
+      .hero {
+        flex: 1;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        text-align: center;
+        padding: 3.5rem 1.25rem 2.5rem;
+        background:
+          radial-gradient(
+            120% 90% at 50% -10%,
+            rgba(215, 42, 154, 0.2),
+            transparent 60%
+          ),
+          var(--bg);
+      }
+      .brand {
+        letter-spacing: 0.35em;
+        font-size: 0.78rem;
+        color: var(--muted);
+        text-transform: uppercase;
+      }
+      .brand b {
+        color: var(--white);
+      }
+      .hero h1 {
+        font-size: clamp(2.2rem, 8vw, 3.4rem);
+        line-height: 1.05;
+        letter-spacing: 0.02em;
+        text-transform: uppercase;
+        font-weight: 800;
+        max-width: 14ch;
+        margin-top: 1.5rem;
+      }
+      .hero h1 span {
+        color: var(--pink);
+      }
+      .hero .sub {
+        color: var(--muted);
+        margin-top: 1.4rem;
+        max-width: 44ch;
+        font-size: 1.02rem;
+        line-height: 1.55;
+      }
+      .cta {
+        margin-top: 2.2rem;
+        background: var(--pink);
+        color: #fff;
+        border: none;
+        padding: 1rem 2.5rem;
+        font-weight: 800;
+        letter-spacing: 0.18em;
+        text-transform: uppercase;
+        font-size: 0.9rem;
+        cursor: pointer;
+        transition:
+          background 0.15s ease,
+          transform 0.15s ease;
+      }
+      .cta:hover {
+        background: var(--pink-dark);
+        transform: translateY(-1px);
+      }
+      .cta:active {
+        transform: translateY(0);
+      }
+
+      /* ---------- AUTH ---------- */
+      .auth-wrap {
+        max-width: 380px;
+        margin: 0 auto;
+        min-height: 100vh;
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        padding: 2rem 1.5rem;
+        text-align: center;
+      }
+      .auth-wrap h2 {
+        text-transform: uppercase;
+        letter-spacing: 0.12em;
+        font-weight: 800;
+        margin-top: 1rem;
+        font-size: 1.6rem;
+      }
+      .auth-wrap h2 span {
+        color: var(--pink);
+      }
+      .auth-sub {
+        color: var(--muted);
+        margin: 0.6rem 0 1.75rem;
+        font-size: 0.9rem;
+      }
+      .auth-wrap input {
+        width: 100%;
+        background: var(--panel);
+        border: 1px solid var(--line);
+        color: #fff;
+        padding: 0.9rem 1rem;
+        margin-bottom: 0.6rem;
+        font-size: 0.95rem;
+      }
+      .auth-wrap input:focus {
+        outline: none;
+        border-color: var(--pink);
+      }
+      .auth-msg {
+        color: var(--pink);
+        margin-top: 0.9rem;
+        font-size: 0.82rem;
+        min-height: 1.2rem;
+        line-height: 1.4;
+      }
+      .textlink {
+        background: none;
+        border: none;
+        color: var(--muted);
+        margin-top: 1.25rem;
+        cursor: pointer;
+        letter-spacing: 0.08em;
+        font-size: 0.78rem;
+      }
+      .textlink:hover {
+        color: #fff;
+      }
+      .pass-wrap {
+        position: relative;
+      }
+      .pass-wrap input {
+        padding-right: 2.6rem;
+      }
+      .info-icon {
+        position: absolute;
+        top: 0.78rem;
+        right: 0.7rem;
+        width: 1.25rem;
+        height: 1.25rem;
+        border-radius: 50%;
+        border: 1px solid var(--muted);
+        color: var(--muted);
+        font-family: Georgia, "Times New Roman", serif;
+        font-style: italic;
+        font-weight: 700;
+        font-size: 0.8rem;
+        line-height: 1;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        cursor: pointer;
+        user-select: none;
+        transition:
+          color 0.15s,
+          border-color 0.15s;
+      }
+      .info-icon:hover,
+      .info-icon:focus,
+      .info-icon.show {
+        color: var(--pink);
+        border-color: var(--pink);
+        outline: none;
+      }
+      .info-pop {
+        display: none;
+        position: absolute;
+        top: 150%;
+        right: 0;
+        width: 240px;
+        background: var(--panel2);
+        border: 1px solid var(--line);
+        border-top: 3px solid var(--pink);
+        color: var(--white);
+        font-family:
+          -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica,
+          Arial, sans-serif;
+        font-style: normal;
+        font-weight: 400;
+        font-size: 0.75rem;
+        line-height: 1.5;
+        letter-spacing: normal;
+        text-align: left;
+        padding: 0.7rem 0.8rem;
+        z-index: 50;
+        box-shadow: 0 10px 28px rgba(0, 0, 0, 0.55);
+      }
+      .info-icon:hover .info-pop,
+      .info-icon:focus .info-pop,
+      .info-icon.show .info-pop {
+        display: block;
+      }
+
+      /* ---------- APP ---------- */
+      .app-shell {
+        max-width: 480px;
+        margin: 0 auto;
+        padding: 1.25rem 1.25rem 4rem;
+        min-height: 100vh;
+      }
+      .app-top {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        border-bottom: 4px solid var(--pink);
+        padding-bottom: 0.85rem;
+      }
+      .app-top .t {
+        letter-spacing: 0.15em;
+        text-transform: uppercase;
+        font-weight: 800;
+      }
+      .app-top .t span {
+        color: var(--pink);
+      }
+      .linkbtn {
+        background: transparent;
+        border: 1px solid var(--line);
+        color: var(--muted);
+        padding: 0.5rem 0.9rem;
+        text-transform: uppercase;
+        letter-spacing: 0.1em;
+        font-size: 0.7rem;
+        cursor: pointer;
+      }
+      .linkbtn:hover {
+        color: #fff;
+        border-color: var(--pink);
+      }
+
+      .stats {
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+        gap: 2px;
+        background: var(--line);
+        border: 1px solid var(--line);
+        margin: 1.25rem 0;
+      }
+      .stat {
+        background: var(--panel);
+        padding: 0.75rem 0.25rem;
+        text-align: center;
+      }
+      .stat h2 {
+        font-weight: 800;
+        font-size: 1.4rem;
+      }
+      .stat small {
+        color: var(--muted);
+        text-transform: uppercase;
+        letter-spacing: 0.1em;
+        display: block;
+        margin-top: 0.2rem;
+        font-size: 0.62rem;
+      }
+      .stat.pink h2 {
+        color: var(--pink);
+      }
+
+      .board-label {
+        text-align: center;
+        color: var(--muted);
+        text-transform: uppercase;
+        letter-spacing: 0.18em;
+        font-size: 0.72rem;
+        margin-bottom: 0.6rem;
+      }
+      .board {
+        position: relative;
+        width: 100%;
+        aspect-ratio: 1/1; /* force a square board so the zone grid stays even */
+        border: 3px solid #fff;
+        background: var(--bg);
+        user-select: none;
+        touch-action: manipulation;
+      }
+      .balls {
+        position: absolute;
+        inset: 0;
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        grid-template-rows: 1fr 1fr;
+      }
+      .ballzone {
+        position: relative;
+        cursor: pointer;
+      }
+      /* ball-zone numbers tuck into the board's outer corner nearest each
+         quadrant (11 TL, 12 TR, 13 BL, 14 BR), all with the same padding */
+      .ballzone span {
+        position: absolute;
+        color: #fff;
+        font-weight: 800;
+        font-size: 0.9rem;
+      }
+      .ballzone[data-zone="11"] span {
+        top: 0.4rem;
+        left: 0.5rem;
+      }
+      .ballzone[data-zone="12"] span {
+        top: 0.4rem;
+        right: 0.5rem; /* top-right zone: pin number to the right edge */
+      }
+      .ballzone[data-zone="13"] span {
+        bottom: 0.4rem;
+        left: 0.5rem;
+      }
+      .ballzone[data-zone="14"] span {
+        bottom: 0.4rem;
+        right: 0.5rem; /* bottom-right zone: pin number to the right edge */
+      }
+      /* pink crosshair lines in the outer ring, running along the center axes
+         from the board edge to the strike grid (which is inset 17%). They sit
+         behind the grid and ignore pointer events so ball taps pass through. */
+      .board-line {
+        position: absolute;
+        background: var(--pink);
+        pointer-events: none;
+        z-index: 0;
+      }
+      .board-line.v {
+        width: 2px;
+        left: 50%;
+        transform: translateX(-1px);
+      }
+      .board-line.h {
+        height: 2px;
+        top: 50%;
+        transform: translateY(-1px);
+      }
+      .board-line.top {
+        top: 0;
+        height: 17%;
+      }
+      .board-line.bottom {
+        bottom: 0;
+        height: 17%;
+      }
+      .board-line.left {
+        left: 0;
+        width: 17%;
+      }
+      .board-line.right {
+        right: 0;
+        width: 17%;
+      }
+      /* the 3x3 strike grid (zones 1-9) floats inside the board, inset 17% on
+         every side so the surrounding ball zones (11-14) ring it. keep this %
+         in sync with the .board-line .top/.bottom/.left/.right lengths above. */
+      .strikes {
+        position: absolute;
+        top: 17%;
+        left: 17%;
+        right: 17%;
+        bottom: 17%;
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        grid-template-rows: repeat(3, 1fr);
+        border: 3px solid #fff;
+      }
+      .strikezone {
+        border: 1px solid #fff;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        cursor: pointer;
+        background: var(--panel2);
+      }
+      .strikezone span {
+        font-weight: 800;
+        color: #fff;
+        font-size: 0.9rem;
+      }
+      .flash-s {
+        background: var(--pink) !important;
+      }
+      .flash-b {
+        background: #3a3a3a !important;
+      }
+      /* one dot marks each logged pitch at its exact tap point. JS sets
+         left/top as a % of the board; translate(-50%,-50%) centers the 11px
+         dot on that point. pink = strike, dim gray (.dot-ball) = ball. */
+      .dot {
+        position: absolute;
+        width: 11px; /* dot diameter */
+        height: 11px;
+        border-radius: 50%;
+        background: var(--pink);
+        transform: translate(-50%, -50%); /* center on the tap coordinate */
+        pointer-events: none;
+        box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.4);
+      }
+      .dot.dot-ball {
+        background: var(--dim); /* balls use the muted gray, not the accent */
+      }
+
+      .last {
+        margin: 1.25rem 0;
+        background: var(--panel);
+        border-left: 4px solid var(--pink);
+        padding: 0.75rem 1rem;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        min-height: 3.4rem;
+      }
+      .last small {
+        color: var(--muted);
+        text-transform: uppercase;
+        letter-spacing: 0.1em;
+        font-size: 0.62rem;
+      }
+      .last.ball {
+        border-left-color: var(--dim);
+      }
+      .last #last-text {
+        font-weight: 800;
+        margin-top: 0.2rem;
+        font-size: 0.85rem;
+      }
+      .undo {
+        background: transparent;
+        border: 1px solid var(--line);
+        color: var(--muted);
+        padding: 0.5rem 0.9rem;
+        text-transform: uppercase;
+        letter-spacing: 0.1em;
+        font-size: 0.7rem;
+        cursor: pointer;
+      }
+      .undo:hover {
+        border-color: var(--pink);
+        color: #fff;
+      }
+
+      .btn {
+        display: block;
+        width: 100%;
+        background: var(--pink);
+        color: #fff;
+        border: none;
+        padding: 1rem;
+        font-weight: 800;
+        text-transform: uppercase;
+        letter-spacing: 0.18em;
+        cursor: pointer;
+        font-size: 0.85rem;
+        transition: background 0.15s;
+      }
+      .btn:hover {
+        background: var(--pink-dark);
+      }
+      .btn-outline {
+        background: transparent;
+        border: 1px solid var(--line);
+        color: #fff;
+        margin-top: 0.5rem;
+      }
+      .btn-outline:hover {
+        background: transparent;
+        border-color: var(--pink);
+      }
+
+      .section-label {
+        color: var(--muted);
+        text-transform: uppercase;
+        letter-spacing: 0.18em;
+        font-size: 0.72rem;
+        margin: 1.75rem 0 0.6rem;
+      }
+      .hist-row {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        background: var(--panel2);
+        border: 1px solid var(--line);
+        padding: 0.8rem 1rem;
+        margin-bottom: 2px;
+      }
+      .hist-row small {
+        display: block;
+        color: var(--dim);
+        text-transform: uppercase;
+        letter-spacing: 0.08em;
+        font-size: 0.6rem;
+        margin-top: 0.15rem;
+      }
+      .hist-row .hist-pct {
+        color: var(--pink);
+        font-weight: 800;
+        font-size: 1.05rem;
+      }
+      .empty {
+        color: var(--dim);
+        background: var(--panel);
+        border: 1px dashed var(--line);
+        padding: 1.5rem;
+        text-align: center;
+        font-size: 0.85rem;
+      }
+
+      /* ---------- MODALS (pitch-type, session-type, add-video) ---------- */
+      .modal {
+        position: fixed;
+        inset: 0;
+        background: rgba(10, 10, 10, 0.92);
+        z-index: 100;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 1rem;
+      }
+      .modal.hidden {
+        display: none;
+      }
+      .modal-box {
+        width: 100%;
+        max-width: 420px;
+        background: var(--panel);
+        border: 1px solid var(--line);
+        border-top: 4px solid var(--pink);
+        padding: 1.25rem 1rem;
+      }
+      .modal-box h2 {
+        text-transform: uppercase;
+        letter-spacing: 0.12em;
+        font-weight: 800;
+        text-align: center;
+        font-size: 1.1rem;
+      }
+      .modal-result {
+        text-align: center;
+        margin: 0.4rem 0 1rem;
+        text-transform: uppercase;
+        letter-spacing: 0.15em;
+        color: var(--pink);
+        font-weight: 800;
+        font-size: 0.85rem;
+      }
+      .modal-result.ball {
+        color: var(--muted);
+      }
+      .types {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 0.5rem;
+      }
+      .typebtn {
+        background: var(--panel2);
+        border: 1px solid var(--line);
+        color: #fff;
+        padding: 1rem 0.5rem;
+        text-transform: uppercase;
+        letter-spacing: 0.08em;
+        font-weight: 800;
+        font-size: 0.8rem;
+        cursor: pointer;
+      }
+      .typebtn:hover {
+        background: var(--pink);
+        border-color: var(--pink);
+      }
+      .cancelbtn {
+        display: block;
+        width: 100%;
+        margin-top: 0.75rem;
+        background: transparent;
+        border: 1px solid var(--line);
+        color: var(--muted);
+        padding: 0.75rem;
+        text-transform: uppercase;
+        letter-spacing: 0.12em;
+        font-size: 0.75rem;
+        cursor: pointer;
+      }
+      .cancelbtn:hover {
+        color: #fff;
+      }
+      .field {
+        margin-bottom: 0.75rem;
+        text-align: left;
+      }
+      .field label {
+        display: block;
+        text-transform: uppercase;
+        letter-spacing: 0.1em;
+        font-size: 0.65rem;
+        color: var(--muted);
+        margin-bottom: 0.3rem;
+      }
+      .field input[type="text"],
+      .field textarea {
+        width: 100%;
+        background: var(--panel2);
+        border: 1px solid var(--line);
+        color: #fff;
+        padding: 0.6rem 0.7rem;
+        font-size: 0.9rem;
+        font-family: inherit;
+      }
+      .field textarea {
+        resize: vertical;
+        min-height: 4.5rem;
+      }
+      .field input:focus,
+      .field textarea:focus {
+        outline: none;
+        border-color: var(--pink);
+      }
+      .checkrow {
+        display: flex;
+        align-items: center;
+        gap: 0.55rem;
+        margin: 0.25rem 0 1rem;
+        text-align: left;
+        cursor: pointer;
+      }
+      .checkrow input {
+        width: 1.15rem;
+        height: 1.15rem;
+        accent-color: var(--pink);
+        cursor: pointer;
+      }
+      .checkrow span {
+        font-size: 0.85rem;
+        color: #fff;
+      }
+      .finish-msg {
+        text-align: center;
+        color: var(--muted);
+        font-size: 0.75rem;
+        min-height: 1rem;
+        margin-top: 0.6rem;
+      }
+
+      /* ---------- VIDEOS (saved-session detail) ---------- */
+      .video-row {
+        display: flex;
+        align-items: center;
+        background: var(--panel2);
+        border: 1px solid var(--line);
+        margin-bottom: 0.5rem;
+        padding: 0.7rem 0.9rem;
+      }
+      .video-row a {
+        flex: 1;
+        text-decoration: none;
+        color: #fff;
+      }
+      .video-row .v-name {
+        font-weight: 700;
+        font-size: 0.9rem;
+      }
+      .video-row .v-desc {
+        color: var(--muted);
+        font-size: 0.75rem;
+      }
+      .video-del {
+        background: transparent;
+        border: 1px solid var(--line);
+        color: var(--muted);
+        padding: 0.3rem 0.6rem;
+        font-size: 0.9rem;
+        line-height: 1;
+        cursor: pointer;
+      }
+      .video-del:hover {
+        border-color: var(--pink);
+        color: var(--pink);
+      }
+
+      /* ---------- SUMMARY ---------- */
+      .summary-sub {
+        text-align: center;
+        color: var(--muted);
+        text-transform: uppercase;
+        letter-spacing: 0.18em;
+        font-size: 0.72rem;
+        margin: 1rem 0 1.25rem;
+      }
+      .sum-stats {
+        display: grid;
+        grid-template-columns: repeat(5, 1fr);
+        gap: 2px;
+        background: var(--line);
+        border: 1px solid var(--line);
+        margin-bottom: 0.5rem;
+      }
+      .sum-zone-grid {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 2px;
+        background: var(--line);
+        border: 1px solid var(--line);
+      }
+      .sum-zone {
+        background: var(--panel2);
+        aspect-ratio: 1/1;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+      }
+      .sum-zone .z {
+        font-size: 0.58rem;
+        color: var(--dim);
+        text-transform: uppercase;
+        letter-spacing: 0.1em;
+      }
+      .sum-zone .n {
+        font-size: 1.5rem;
+        font-weight: 800;
+        margin-top: 0.15rem;
+      }
+      .sum-zone.hot {
+        box-shadow: inset 0 0 0 3px var(--pink);
+      }
+      .sum-balls {
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+        gap: 2px;
+        background: var(--line);
+        border: 1px solid var(--line);
+      }
+      .sum-table {
+        width: 100%;
+        border-collapse: collapse;
+        background: var(--panel);
+        border: 1px solid var(--line);
+      }
+      .sum-table th,
+      .sum-table td {
+        text-align: center;
+        padding: 0.6rem 0.4rem;
+        border-bottom: 1px solid var(--line);
+        font-size: 0.82rem;
+      }
+      .sum-table th {
+        color: var(--muted);
+        text-transform: uppercase;
+        letter-spacing: 0.08em;
+        font-size: 0.6rem;
+        font-weight: 800;
+      }
+      .sum-table tr:last-child td {
+        border-bottom: none;
+      }
+      .sum-table td:first-child,
+      .sum-table th:first-child {
+        text-align: left;
+        font-weight: 800;
+      }
+      .sum-table .pct {
+        color: var(--pink);
+        font-weight: 800;
+      }
+      .type-toggle {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 0.5rem;
+      }
+      .toggle-btn {
+        background: var(--panel2);
+        border: 1px solid var(--line);
+        color: #fff;
+        padding: 0.9rem;
+        text-transform: uppercase;
+        letter-spacing: 0.08em;
+        font-weight: 800;
+        font-size: 0.8rem;
+        cursor: pointer;
+      }
+      .toggle-btn.active {
+        background: var(--pink);
+        border-color: var(--pink);
+      }
+      .hist-row {
+        cursor: pointer;
+        transition: border-color 0.15s;
+      }
+      .hist-row:hover {
+        border-color: var(--pink);
+      }
+      .sum-notes {
+        background: var(--panel);
+        border-left: 4px solid var(--pink);
+        padding: 0.85rem 1rem;
+        font-size: 0.88rem;
+        line-height: 1.5;
+        white-space: pre-wrap;
+      }
+      /* compact "% of total pitches" list above the pitch-type table */
+      .sum-typelist {
+        margin-bottom: 0.6rem;
+      }
+      .sum-typerow {
+        display: flex;
+        justify-content: space-between;
+        align-items: baseline;
+        padding: 0.4rem 0.1rem;
+        border-bottom: 1px solid var(--line);
+        font-size: 0.82rem;
+      }
+      .sum-typerow:last-child {
+        border-bottom: none;
+      }
+      .sum-typerow .name {
+        color: #fff;
+        font-weight: 800;
+      }
+      .sum-typerow .cnt {
+        color: var(--dim);
+        font-weight: 400;
+        margin-left: 0.3rem;
+      }
+
+      /* BULLPEN / GAME badge on saved-session rows */
+      .badge {
+        display: inline-block;
+        font-size: 0.55rem;
+        font-weight: 800;
+        letter-spacing: 0.12em;
+        text-transform: uppercase;
+        padding: 0.15rem 0.45rem;
+        border: 1px solid var(--pink);
+        color: var(--pink);
+        margin-left: 0.5rem;
+        vertical-align: middle;
+      }
+      .badge.game {
+        background: var(--pink);
+        color: #fff;
+      }
+
+      /* session timer + start control */
+      .timer-wrap {
+        text-align: center;
+        margin: 0 0 1.1rem;
+      }
+      .timer-label {
+        color: var(--muted);
+        text-transform: uppercase;
+        letter-spacing: 0.18em;
+        font-size: 0.62rem;
+      }
+      .timer-display {
+        font-weight: 800;
+        font-size: 2rem;
+        letter-spacing: 0.1em;
+        margin: 0.2rem 0 0.6rem;
+        font-variant-numeric: tabular-nums;
+      }
+      .timer-display.running {
+        color: var(--pink);
+      }
+      /* board sits dimmed until the session starts (still tappable: first tap
+         auto-starts the timer) */
+      .board.locked {
+        opacity: 0.45;
+      }
+
+      /* ---------- TRENDS ---------- */
+      .trend-card {
+        background: var(--panel);
+        border: 1px solid var(--line);
+        border-top: 3px solid var(--pink);
+        padding: 0.85rem 0.9rem 1rem;
+        margin-bottom: 0.6rem;
+      }
+      .trend-card h4 {
+        text-transform: uppercase;
+        letter-spacing: 0.12em;
+        font-size: 0.66rem;
+        font-weight: 800;
+        color: var(--muted);
+        margin-bottom: 0.6rem;
+      }
+      .trend-canvas-wrap {
+        position: relative;
+        width: 100%;
+        height: 200px;
+      }
+    </style>
+  </head>
+  <body>
+    <!-- ===== LANDING VIEW ===== -->
+    <div class="view active landing" id="view-landing">
+      <div class="hero">
+        <div class="brand">DR3 <b>FASTPITCH</b></div>
+        <h1>The Bullpen <span>Tracker</span></h1>
+        <button class="cta" id="cta-login">Log In / Sign Up</button>
+      </div>
+    </div>
+
+    <!-- ===== AUTH VIEW ===== -->
+    <div class="view auth" id="view-auth">
+      <div class="auth-wrap">
+        <div class="brand">DR3 <b>FASTPITCH</b></div>
+        <h2>Sign <span>In</span></h2>
+        <p class="auth-sub">Log in, or create an account to start tracking.</p>
+        <input
+          id="auth-email"
+          type="email"
+          placeholder="Email"
+          autocomplete="email"
+        />
+        <div class="pass-wrap">
+          <input
+            id="auth-pass"
+            type="password"
+            placeholder="Password"
+            autocomplete="current-password"
+          />
+          <span
+            class="info-icon"
+            id="pass-info"
+            tabindex="0"
+            aria-label="Password requirements"
+          >
+            i
+            <span class="info-pop"
+              >Use at least 8 characters, including an uppercase letter, a
+              lowercase letter, and a number.</span
+            >
+          </span>
+        </div>
+        <button class="btn" id="btn-login">Log In</button>
+        <button class="btn btn-outline" id="btn-signup">Create Account</button>
+        <p class="auth-msg" id="auth-msg"></p>
+        <button class="textlink" id="auth-back">&larr; Back</button>
+      </div>
+    </div>
+
+    <!-- ===== APP VIEW ===== -->
+    <div class="view app" id="view-app">
+      <div class="app-shell">
+        <div class="app-top">
+          <div class="t">DR3 <span>BULLPEN</span></div>
+          <button class="linkbtn" id="btn-logout">Log Out</button>
+        </div>
+
+        <div class="stats">
+          <div class="stat">
+            <h2 id="c-total">0</h2>
+            <small>Pitches</small>
+          </div>
+          <div class="stat pink">
+            <h2 id="c-strikes">0</h2>
+            <small>Strikes</small>
+          </div>
+          <div class="stat">
+            <h2 id="c-balls">0</h2>
+            <small>Balls</small>
+          </div>
+          <div class="stat">
+            <h2 id="c-pct">0%</h2>
+            <small>Strike %</small>
+          </div>
+        </div>
+
+        <div class="timer-wrap">
+          <div class="timer-label">Session Time</div>
+          <div class="timer-display" id="timer-display">00:00</div>
+          <button class="btn" id="start-session">Start Session</button>
+        </div>
+
+        <p class="board-label">Select pitch location</p>
+        <!-- Pitch-location board. Each tappable cell carries a data-zone the
+             JS reads. ZONE NUMBERING: zones 1-9 are the inner 3x3 STRIKE grid;
+             zones 11-14 are the four outer corner BALL quadrants. (JS treats
+             zone <= 9 as a strike, anything else as a ball.) Starts ".locked"
+             /dimmed until the session timer starts. -->
+        <div class="board locked" id="board">
+          <!-- outer ball quadrants (balls): 11 TL, 12 TR, 13 BL, 14 BR -->
+          <div class="balls">
+            <div class="ballzone" data-zone="11"><span>11</span></div>
+            <div class="ballzone" data-zone="12"><span>12</span></div>
+            <div class="ballzone" data-zone="13"><span>13</span></div>
+            <div class="ballzone" data-zone="14"><span>14</span></div>
+          </div>
+          <div class="board-line v top"></div>
+          <div class="board-line v bottom"></div>
+          <div class="board-line h left"></div>
+          <div class="board-line h right"></div>
+          <!-- inner 3x3 strike grid (strikes): zones 1-9, left-to-right, top-to-bottom -->
+          <div class="strikes">
+            <div class="strikezone" data-zone="1"><span>1</span></div>
+            <div class="strikezone" data-zone="2"><span>2</span></div>
+            <div class="strikezone" data-zone="3"><span>3</span></div>
+            <div class="strikezone" data-zone="4"><span>4</span></div>
+            <div class="strikezone" data-zone="5"><span>5</span></div>
+            <div class="strikezone" data-zone="6"><span>6</span></div>
+            <div class="strikezone" data-zone="7"><span>7</span></div>
+            <div class="strikezone" data-zone="8"><span>8</span></div>
+            <div class="strikezone" data-zone="9"><span>9</span></div>
+          </div>
+        </div>
+
+        <div class="last" id="lastbox">
+          <div>
+            <small>Last Pitch</small>
+            <div id="last-text">&mdash;</div>
+          </div>
+          <button class="undo" id="undo">Undo</button>
+        </div>
+
+        <button class="btn" id="finish">Finish Session</button>
+        <p
+          id="save-status"
+          style="
+            text-align: center;
+            color: #999;
+            font-size: 0.78rem;
+            margin-top: 0.75rem;
+            min-height: 1.1rem;
+          "
+        ></p>
+
+        <p class="section-label">Saved Sessions</p>
+        <button class="btn btn-outline" id="btn-view-sessions">
+          View Past Sessions
+        </button>
+        <div id="history" style="margin-top: 0.6rem"></div>
+
+        <p class="section-label">Trends</p>
+        <div id="trends-empty" class="empty">
+          Not enough data yet — save a session or two to see your trends.
+        </div>
+        <div id="trends-wrap" style="display: none">
+          <div class="trend-card">
+            <h4>Strike % Per Session</h4>
+            <div class="trend-canvas-wrap">
+              <canvas id="chart-strikepct"></canvas>
+            </div>
+          </div>
+          <div class="trend-card">
+            <h4>Total Pitches Per Session</h4>
+            <div class="trend-canvas-wrap">
+              <canvas id="chart-totals"></canvas>
+            </div>
+          </div>
+          <div class="trend-card">
+            <h4>Session Duration (Minutes)</h4>
+            <div class="trend-canvas-wrap">
+              <canvas id="chart-duration"></canvas>
+            </div>
+          </div>
+          <div class="trend-card">
+            <h4>Pitch-Type Distribution</h4>
+            <div class="trend-canvas-wrap">
+              <canvas id="chart-types"></canvas>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ===== SUMMARY VIEW ===== -->
+    <div class="view summary" id="view-summary">
+      <div class="app-shell">
+        <div class="app-top">
+          <div class="t">SESSION <span>SUMMARY</span></div>
+          <button class="linkbtn" id="summary-back-top">Back</button>
+        </div>
+
+        <p class="summary-sub" id="summary-sub"></p>
+        <div id="summary-body"></div>
+
+        <div id="videos-block" style="display: none"></div>
+
+        <div id="summary-save-block">
+          <p class="section-label">Session Type</p>
+          <div class="type-toggle">
+            <button class="toggle-btn active" data-stype="bullpen">
+              Bullpen
+            </button>
+            <button class="toggle-btn" data-stype="game">Game</button>
+          </div>
+          <div
+            class="field"
+            id="opponent-field"
+            style="display: none; margin-top: 0.85rem"
+          >
+            <label for="summary-opponent">Opponent (optional)</label>
+            <input
+              type="text"
+              id="summary-opponent"
+              maxlength="80"
+              placeholder="e.g. Riverside Heat"
+            />
+          </div>
+          <div class="field" style="margin-top: 0.85rem">
+            <label for="summary-notes">Notes</label>
+            <textarea
+              id="summary-notes"
+              placeholder="How did it go? Anything to remember?"
+            ></textarea>
+          </div>
+          <button class="btn" id="summary-save" style="margin-top: 1rem">
+            Save Session
+          </button>
+          <p class="finish-msg" id="summary-msg"></p>
+        </div>
+
+        <button
+          class="btn"
+          id="summary-email"
+          type="button"
+          style="display: none"
+        >
+          Download Excel
+        </button>
+        <button
+          class="btn btn-outline"
+          id="summary-pdf"
+          type="button"
+          style="display: none"
+        >
+          Download PDF
+        </button>
+
+        <div id="share-block" style="display: none">
+          <p class="section-label">Share This Bullpen</p>
+          <button class="btn btn-outline" id="share-copy" type="button">
+            Copy Link
+          </button>
+          <button class="btn btn-outline" id="share-text" type="button">
+            Share By Text
+          </button>
+          <button class="btn btn-outline" id="share-email" type="button">
+            Share By Email
+          </button>
+          <p class="finish-msg" id="share-status"></p>
+        </div>
+
+        <button class="btn btn-outline" id="summary-back">Back</button>
+      </div>
+    </div>
+
+    <!-- ===== PITCH TYPE MODAL ===== -->
+    <div class="modal hidden" id="modal">
+      <div class="modal-box">
+        <h2>Pitch Type</h2>
+        <p class="modal-result" id="modal-result"></p>
+        <div class="types">
+          <button class="typebtn" data-type="Fastball">Fastball</button>
+          <button class="typebtn" data-type="Curve Ball">Curve Ball</button>
+          <button class="typebtn" data-type="Drop Ball">Drop Ball</button>
+          <button class="typebtn" data-type="Rise Ball">Rise Ball</button>
+          <button class="typebtn" data-type="Screw Ball">Screw Ball</button>
+          <button class="typebtn" data-type="Changeup">Changeup</button>
+        </div>
+        <button class="cancelbtn" id="modal-cancel">Cancel</button>
+      </div>
+    </div>
+
+    <!-- ===== SESSION TYPE MODAL (shown on Finish) ===== -->
+    <div class="modal hidden" id="type-modal">
+      <div class="modal-box">
+        <h2>Session Type</h2>
+        <p class="modal-result">How should this session be saved?</p>
+        <div class="types">
+          <button class="typebtn" data-stype="bullpen">Bullpen</button>
+          <button class="typebtn" data-stype="game">Game</button>
+        </div>
+        <button class="cancelbtn" id="type-modal-cancel">Cancel</button>
+      </div>
+    </div>
+
+    <!-- ===== ADD VIDEO MODAL ===== -->
+    <div class="modal hidden" id="video-modal">
+      <div class="modal-box">
+        <h2>Add Video</h2>
+        <div class="field">
+          <label for="video-name">Name</label>
+          <input type="text" id="video-name" maxlength="80" />
+        </div>
+        <div class="field">
+          <label for="video-desc">Description</label>
+          <input type="text" id="video-desc" maxlength="200" />
+        </div>
+        <div class="field">
+          <label for="video-url">Video Link</label>
+          <input type="text" id="video-url" placeholder="Paste iCloud link" />
+        </div>
+        <button class="btn" id="video-save">Save</button>
+        <button class="cancelbtn" id="video-cancel">Cancel</button>
+        <p class="finish-msg" id="video-msg"></p>
+      </div>
+    </div>
+
+    <script type="module">
+      import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+
+      /* =========================================================
+   CONFIG  —  paste your two Supabase values between the quotes.
+   Both are safe to expose on a public page (the publishable key
+   is meant to be public; security comes from Row Level Security).
+   ========================================================= */
+      const SUPABASE_URL = "https://kcwnmsylomqthynysnkj.supabase.co";
+      const SUPABASE_PUBLISHABLE_KEY =
+        "sb_publishable_oQKjMdOMdlYTZ84Tub8bhw_B-p_ScmL";
+
+      const CONFIGURED =
+        !SUPABASE_URL.includes("YOUR-PROJECT") &&
+        !SUPABASE_PUBLISHABLE_KEY.includes("YOUR-");
+      const supabase = createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY);
+
+      /* when opened via ?share=<token> we render a public read-only view and
+         skip the normal auth/app flow entirely */
+      const SHARE_TOKEN = new URLSearchParams(window.location.search).get(
+        "share",
+      );
+
+      /* detect a return from a Supabase email confirmation / recovery link:
+         the access token rides in the URL hash, while an expired/invalid link
+         comes back as an error in the query string. (share mode bypasses all
+         of this.) handlingConfirmReturn tells onAuthStateChange to let the
+         startup routine own the view while we sort the return out. */
+      const authHash = window.location.hash || "";
+      const authQuery = window.location.search || "";
+      const hasAuthError = /[?&](error|error_description)=/.test(authQuery);
+      const isConfirmReturn =
+        /access_token=|type=signup|type=recovery/.test(authHash) ||
+        hasAuthError;
+      let handlingConfirmReturn = false;
+
+      /* ---------- view switching ---------- */
+      function showView(name) {
+        document.querySelectorAll(".view").forEach(function (v) {
+          v.classList.remove("active");
+        });
+        document.getElementById("view-" + name).classList.add("active");
+        window.scrollTo(0, 0);
+      }
+
+      /* ---------- auth ---------- */
+      const emailEl = document.getElementById("auth-email");
+      const passEl = document.getElementById("auth-pass");
+      const msgEl = document.getElementById("auth-msg");
+      function msg(t) {
+        msgEl.textContent = t || "";
+      }
+
+      const INVALID_INPUT_MSG =
+        "Please enter a valid email and password to create account";
+
+      /* trim + validate the email/password before hitting Supabase.
+         returns {email, password} when valid, or null (after showing msg) */
+      function getValidCreds() {
+        const email = emailEl.value.trim();
+        emailEl.value = email;
+        const emailOk = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
+        if (!emailOk || !passEl.value) {
+          msg(INVALID_INPUT_MSG);
+          return null;
+        }
+        return { email: email, password: passEl.value };
+      }
+
+      /* swap any "Anonymous" auth error for the friendly input message */
+      function friendlyAuthError(message) {
+        if (message && /Anonymous/i.test(message)) return INVALID_INPUT_MSG;
+        return message;
+      }
+
+      /* password-requirements info icon: toggle on click (hover/focus via CSS) */
+      document
+        .getElementById("pass-info")
+        .addEventListener("click", function (e) {
+          e.stopPropagation();
+          this.classList.toggle("show");
+        });
+      document.addEventListener("click", function () {
+        document.getElementById("pass-info").classList.remove("show");
+      });
+
+      document
+        .getElementById("cta-login")
+        .addEventListener("click", function () {
+          msg("");
+          showView("auth");
+        });
+      document
+        .getElementById("auth-back")
+        .addEventListener("click", function () {
+          showView("landing");
+        });
+
+      document
+        .getElementById("btn-login")
+        .addEventListener("click", async function () {
+          if (!CONFIGURED) {
+            msg(
+              "Add your Supabase URL and publishable key in the CONFIG section at the top of the file.",
+            );
+            return;
+          }
+          const creds = getValidCreds();
+          if (!creds) return;
+          msg("Signing in…");
+          const { error } = await supabase.auth.signInWithPassword({
+            email: creds.email,
+            password: creds.password,
+          });
+          if (error) msg(friendlyAuthError(error.message));
+        });
+
+      document
+        .getElementById("btn-signup")
+        .addEventListener("click", async function () {
+          if (!CONFIGURED) {
+            msg(
+              "Add your Supabase URL and publishable key in the CONFIG section at the top of the file.",
+            );
+            return;
+          }
+          const creds = getValidCreds();
+          if (!creds) return;
+          msg("Creating account…");
+          const { data, error } = await supabase.auth.signUp({
+            email: creds.email,
+            password: creds.password,
+          });
+          if (error) {
+            msg(friendlyAuthError(error.message));
+            return;
+          }
+          if (!data.session)
+            msg(
+              "Account created. Check your email and click the confirmation link, then come back and log in.",
+            );
+          /* if a session is returned (email confirm off), onAuthStateChange shows the app */
+        });
+
+      document
+        .getElementById("btn-logout")
+        .addEventListener("click", async function () {
+          await supabase.auth.signOut();
+        });
+
+      /* react to login / logout (suppressed while viewing a shared link).
+         while a confirmation/recovery return is being handled, the startup
+         routine decides the no-session view, so don't bounce to landing. */
+      supabase.auth.onAuthStateChange(function (_event, session) {
+        if (SHARE_TOKEN) return;
+        if (session) {
+          showView("app");
+          loadHistory();
+          loadTrends();
+        } else if (!handlingConfirmReturn) {
+          showView("landing");
+        }
+      });
+
+      /* initial check on load (skipped in share mode) */
+      if (!SHARE_TOKEN) {
+        handlingConfirmReturn = isConfirmReturn;
+        (async function () {
+          const { data } = await supabase.auth.getSession();
+          if (data.session) {
+            /* session auto-detected from the link — onAuthStateChange shows
+               the app; just scrub the token junk from the address bar */
+            showView("app");
+          } else if (hasAuthError) {
+            showView("auth");
+            msg("That link expired — please log in or request a new one.");
+          } else if (isConfirmReturn) {
+            showView("auth");
+            msg("Email confirmed — log in to start tracking.");
+          } else {
+            showView("landing");
+          }
+          if (isConfirmReturn) {
+            history.replaceState(null, "", window.location.pathname);
+          }
+          handlingConfirmReturn = false;
+        })();
+      }
+
+      /* =========================================================
+   TRACKER  (still saving to local storage this step —
+   we move this to Supabase in the next step)
+   ========================================================= */
+      const STORAGE_KEY = "dr3_sessions";
+      /* in-memory fallback used when localStorage is unavailable (e.g. Safari
+         private mode), so reads/writes below never throw */
+      const mem = {};
+      /* tiny localStorage wrapper that silently degrades to `mem` on failure */
+      const store = {
+        get: function (k) {
+          try {
+            return localStorage.getItem(k);
+          } catch (e) {
+            return k in mem ? mem[k] : null;
+          }
+        },
+        set: function (k, v) {
+          try {
+            localStorage.setItem(k, v);
+          } catch (e) {
+            mem[k] = v;
+          }
+        },
+      };
+      /* generate a unique id for a session/pitch: a real UUID when the browser
+         supports crypto.randomUUID, otherwise a timestamp+random fallback */
+      function uid() {
+        try {
+          if (window.crypto && crypto.randomUUID) return crypto.randomUUID();
+        } catch (e) {}
+        return "id-" + Date.now() + "-" + Math.random().toString(16).slice(2);
+      }
+
+      let pitches = [];
+      let dots = [];
+      let pending = null;
+      let sessionStart = new Date();
+      let currentSessionId = uid();
+
+      const board = document.getElementById("board");
+      const modal = document.getElementById("modal");
+      const modalResult = document.getElementById("modal-result");
+      const lastText = document.getElementById("last-text");
+      const lastBox = document.getElementById("lastbox");
+
+      /* ---------- session timer ----------
+         baseSeconds = elapsed accumulated before the current running segment;
+         segStartMs = wall-clock start of the current segment (null when paused) */
+      const startBtn = document.getElementById("start-session");
+      const timerDisplay = document.getElementById("timer-display");
+      let baseSeconds = 0;
+      let segStartMs = null;
+      let sessionRunning = false;
+      let timerInterval = null;
+
+      function fmtTime(s) {
+        s = Math.max(0, Math.floor(s || 0));
+        const m = Math.floor(s / 60);
+        const ss = s % 60;
+        return (m < 10 ? "0" : "") + m + ":" + (ss < 10 ? "0" : "") + ss;
+      }
+      function elapsedSeconds() {
+        return (
+          baseSeconds +
+          (segStartMs != null
+            ? Math.floor((Date.now() - segStartMs) / 1000)
+            : 0)
+        );
+      }
+      function updateTimerDisplay() {
+        timerDisplay.textContent = fmtTime(elapsedSeconds());
+      }
+      function startTimer() {
+        if (sessionRunning) return;
+        sessionRunning = true;
+        if (baseSeconds === 0) sessionStart = new Date();
+        segStartMs = Date.now();
+        board.classList.remove("locked");
+        timerDisplay.classList.add("running");
+        startBtn.style.display = "none";
+        if (timerInterval) clearInterval(timerInterval);
+        /* repaint 4x/sec: smooth enough for an mm:ss readout without spinning
+           the CPU. actual elapsed time is computed from timestamps, not ticks. */
+        timerInterval = setInterval(updateTimerDisplay, 250);
+        updateTimerDisplay();
+      }
+      function stopTimer() {
+        if (!sessionRunning) return;
+        baseSeconds = elapsedSeconds();
+        segStartMs = null;
+        sessionRunning = false;
+        if (timerInterval) {
+          clearInterval(timerInterval);
+          timerInterval = null;
+        }
+        timerDisplay.classList.remove("running");
+        updateTimerDisplay();
+      }
+      function resetTimer() {
+        baseSeconds = 0;
+        segStartMs = null;
+        sessionRunning = false;
+        if (timerInterval) {
+          clearInterval(timerInterval);
+          timerInterval = null;
+        }
+        timerDisplay.classList.remove("running");
+        startBtn.style.display = "";
+        board.classList.add("locked");
+        updateTimerDisplay();
+      }
+      startBtn.addEventListener("click", startTimer);
+
+      function loadSessions() {
+        try {
+          return JSON.parse(store.get(STORAGE_KEY) || "[]");
+        } catch (e) {
+          return [];
+        }
+      }
+      function saveSessions(arr) {
+        store.set(STORAGE_KEY, JSON.stringify(arr));
+      }
+
+      function counts() {
+        let s = 0;
+        for (let i = 0; i < pitches.length; i++) if (pitches[i].is_strike) s++;
+        return {
+          total: pitches.length,
+          strikes: s,
+          balls: pitches.length - s,
+          pct: pitches.length ? Math.round((s / pitches.length) * 100) : 0,
+        };
+      }
+      function updateStats() {
+        const c = counts();
+        document.getElementById("c-total").textContent = c.total;
+        document.getElementById("c-strikes").textContent = c.strikes;
+        document.getElementById("c-balls").textContent = c.balls;
+        document.getElementById("c-pct").textContent = c.pct + "%";
+        if (!pitches.length) {
+          lastText.innerHTML = "&mdash;";
+          lastBox.classList.remove("ball");
+        } else {
+          const p = pitches[pitches.length - 1];
+          lastText.textContent =
+            "#" +
+            pitches.length +
+            " \u2022 " +
+            p.pitch_type.toUpperCase() +
+            " \u2022 " +
+            (p.is_strike ? "STRIKE" : "BALL") +
+            " \u2022 Zone " +
+            p.zone;
+          lastBox.classList.toggle("ball", !p.is_strike);
+        }
+      }
+      function openModal(strike, zone) {
+        modalResult.textContent =
+          (strike ? "Strike" : "Ball") + " \u2022 Zone " + zone;
+        modalResult.classList.toggle("ball", !strike);
+        modal.classList.remove("hidden");
+      }
+      function closeModal() {
+        modal.classList.add("hidden");
+      }
+
+      board.addEventListener("click", function (e) {
+        const zoneEl = e.target.closest("[data-zone]");
+        if (!zoneEl) return;
+        /* forgiving: logging a pitch before Start auto-starts the timer */
+        if (!sessionRunning) startTimer();
+        const zone = parseInt(zoneEl.getAttribute("data-zone"), 10);
+        const strike = zone >= 1 && zone <= 9;
+        const r = board.getBoundingClientRect();
+        pending = {
+          zone: zone,
+          strike: strike,
+          x: ((e.clientX - r.left) / r.width) * 100,
+          y: ((e.clientY - r.top) / r.height) * 100,
+        };
+        const cls = strike ? "flash-s" : "flash-b";
+        zoneEl.classList.add(cls);
+        setTimeout(function () {
+          zoneEl.classList.remove(cls);
+        }, 200);
+        openModal(strike, zone);
+      });
+
+      modal.addEventListener("click", function (e) {
+        const b = e.target.closest(".typebtn");
+        if (!b || !pending) return;
+        const pitch = {
+          id: uid(),
+          session_id: currentSessionId,
+          seq: pitches.length + 1,
+          zone: pending.zone,
+          is_strike: pending.strike,
+          pitch_type: b.getAttribute("data-type"),
+          x_pct: pending.x,
+          y_pct: pending.y,
+        };
+        pitches.push(pitch);
+        const dot = document.createElement("div");
+        dot.className = "dot" + (pending.strike ? "" : " dot-ball");
+        dot.style.left = pending.x + "%";
+        dot.style.top = pending.y + "%";
+        board.appendChild(dot);
+        dots.push(dot);
+        pending = null;
+        closeModal();
+        updateStats();
+      });
+
+      document
+        .getElementById("modal-cancel")
+        .addEventListener("click", function () {
+          pending = null;
+          closeModal();
+        });
+
+      document.getElementById("undo").addEventListener("click", function () {
+        pitches.pop();
+        const d = dots.pop();
+        if (d && d.parentNode) d.parentNode.removeChild(d);
+        updateStats();
+      });
+
+      function resetSession() {
+        pitches = [];
+        dots.forEach(function (d) {
+          if (d.parentNode) d.parentNode.removeChild(d);
+        });
+        dots = [];
+        pending = null;
+        sessionStart = new Date();
+        currentSessionId = uid();
+        resetTimer();
+        updateStats();
+      }
+
+      /* =========================================================
+   SUMMARY  \u2014  one renderer reused by both the post-Finish
+   review and the read-only saved-session detail view.
+   ========================================================= */
+      let summaryType = "bullpen";
+
+      /* compute every stat the summary shows, from a list of pitch rows */
+      function summaryStats(ps) {
+        let strikes = 0,
+          bestStreak = 0,
+          run = 0;
+        const zoneCounts = {}; // strike zones 1-9
+        const ballCounts = { 11: 0, 12: 0, 13: 0, 14: 0 };
+        const types = {}; // pitch-type breakdown
+        const sorted = ps.slice().sort(function (a, b) {
+          return (a.seq || 0) - (b.seq || 0);
+        });
+        sorted.forEach(function (p) {
+          if (p.is_strike) {
+            strikes++;
+            run++;
+            if (run > bestStreak) bestStreak = run;
+          } else {
+            run = 0;
+          }
+          if (p.zone >= 1 && p.zone <= 9)
+            zoneCounts[p.zone] = (zoneCounts[p.zone] || 0) + 1;
+          if (p.zone >= 11 && p.zone <= 14)
+            ballCounts[p.zone] = (ballCounts[p.zone] || 0) + 1;
+          const t = p.pitch_type || "Unknown";
+          if (!types[t]) types[t] = { thrown: 0, strikes: 0, balls: 0 };
+          types[t].thrown++;
+          if (p.is_strike) types[t].strikes++;
+          else types[t].balls++;
+        });
+        const total = ps.length;
+        return {
+          total: total,
+          strikes: strikes,
+          balls: total - strikes,
+          pct: total ? Math.round((strikes / total) * 100) : 0,
+          bestStreak: bestStreak,
+          zoneCounts: zoneCounts,
+          ballCounts: ballCounts,
+          types: types,
+        };
+      }
+
+      function statCell(val, label, pink) {
+        return (
+          '<div class="stat' +
+          (pink ? " pink" : "") +
+          '"><h2>' +
+          val +
+          "</h2><small>" +
+          label +
+          "</small></div>"
+        );
+      }
+
+      /* render the full summary into #summary-body \u2014 shared by both modes.
+         notes (optional) appends a Notes section when it's a non-empty string */
+      function renderSummary(ps, notes) {
+        const c = summaryStats(ps);
+
+        /* the single most-used strike zone (first zone reaching the max count) */
+        let hotZone = 0,
+          hotMax = 0;
+        for (let z = 1; z <= 9; z++) {
+          const v = c.zoneCounts[z] || 0;
+          if (v > hotMax) {
+            hotMax = v;
+            hotZone = z;
+          }
+        }
+
+        let html = "";
+
+        html +=
+          '<div class="sum-stats">' +
+          statCell(c.total, "Pitches") +
+          statCell(c.pct + "%", "Strike %", true) +
+          statCell(c.strikes, "Strikes") +
+          statCell(c.balls, "Balls") +
+          statCell(c.bestStreak, "Best Streak", true) +
+          "</div>";
+
+        html += '<p class="section-label">Strike Zone Breakdown</p>';
+        html += '<div class="sum-zone-grid">';
+        for (let z = 1; z <= 9; z++) {
+          const v = c.zoneCounts[z] || 0;
+          html +=
+            '<div class="sum-zone' +
+            (z === hotZone && hotMax > 0 ? " hot" : "") +
+            '">' +
+            '<div class="z">Zone ' +
+            z +
+            '</div><div class="n">' +
+            v +
+            "</div></div>";
+        }
+        html += "</div>";
+
+        html += '<p class="section-label">Balls by Location</p>';
+        html += '<div class="sum-balls">';
+        [11, 12, 13, 14].forEach(function (z) {
+          html +=
+            '<div class="stat"><h2>' +
+            (c.ballCounts[z] || 0) +
+            "</h2><small>Zone " +
+            z +
+            "</small></div>";
+        });
+        html += "</div>";
+
+        html += '<p class="section-label">Pitch Type Breakdown</p>';
+        const tkeys = Object.keys(c.types);
+        if (!tkeys.length) {
+          html += '<div class="empty">No pitches logged.</div>';
+        } else {
+          html += '<div class="sum-typelist">';
+          tkeys.forEach(function (t) {
+            const pctOfTotal = c.total
+              ? Math.round((c.types[t].thrown / c.total) * 100)
+              : 0;
+            html +=
+              '<div class="sum-typerow"><span><span class="name">' +
+              esc(t) +
+              '</span><span class="cnt">(' +
+              c.types[t].thrown +
+              ')</span></span><span class="pct">' +
+              pctOfTotal +
+              "%</span></div>";
+          });
+          html += "</div>";
+          html +=
+            '<table class="sum-table"><thead><tr><th>Pitch</th><th>Thrown</th><th>Strikes</th><th>Balls</th><th>Strike%</th></tr></thead><tbody>';
+          tkeys.forEach(function (t) {
+            const d = c.types[t];
+            const pct = d.thrown ? Math.round((d.strikes / d.thrown) * 100) : 0;
+            html +=
+              "<tr><td>" +
+              esc(t) +
+              "</td><td>" +
+              d.thrown +
+              "</td><td>" +
+              d.strikes +
+              "</td><td>" +
+              d.balls +
+              '</td><td class="pct">' +
+              pct +
+              "%</td></tr>";
+          });
+          html += "</tbody></table>";
+        }
+
+        if (notes && notes.trim()) {
+          html +=
+            '<p class="section-label">Notes</p><div class="sum-notes">' +
+            esc(notes) +
+            "</div>";
+        }
+
+        document.getElementById("summary-body").innerHTML = html;
+      }
+
+      /* Bullpen / Game toggle */
+      function setSessionType(t) {
+        summaryType = t;
+        document.querySelectorAll(".toggle-btn").forEach(function (b) {
+          b.classList.toggle("active", b.getAttribute("data-stype") === t);
+        });
+        document.getElementById("opponent-field").style.display =
+          t === "game" ? "" : "none";
+      }
+      document.querySelectorAll(".toggle-btn").forEach(function (b) {
+        b.addEventListener("click", function () {
+          setSessionType(b.getAttribute("data-stype"));
+        });
+      });
+
+      /* open the summary review for saving, pre-set to the chosen session type */
+      function openSaveSummary(type) {
+        renderSummary(pitches);
+        document.getElementById("summary-save-block").style.display = "";
+        document.getElementById("summary-email").style.display = "none";
+        document.getElementById("summary-pdf").style.display = "none";
+        document.getElementById("share-block").style.display = "none";
+        /* never show Videos on the post-finish save screen */
+        document.getElementById("videos-block").style.display = "none";
+        document.getElementById("summary-msg").textContent = "";
+        document.getElementById("summary-opponent").value = "";
+        document.getElementById("summary-notes").value = "";
+        setSessionType(type || "bullpen");
+        document.getElementById("summary-sub").textContent =
+          "Review & save this session";
+        showView("summary");
+      }
+
+      /* Finish tapped -> pick Bullpen / Game first (reuses the pitch-type modal) */
+      const typeModal = document.getElementById("type-modal");
+      document.getElementById("finish").addEventListener("click", function () {
+        if (!pitches.length) {
+          alert(
+            "No pitches logged yet \u2014 tap the board to add some first.",
+          );
+          return;
+        }
+        stopTimer();
+        typeModal.classList.remove("hidden");
+      });
+      typeModal.addEventListener("click", function (e) {
+        const b = e.target.closest("[data-stype]");
+        if (!b) return;
+        typeModal.classList.add("hidden");
+        openSaveSummary(b.getAttribute("data-stype"));
+      });
+      document
+        .getElementById("type-modal-cancel")
+        .addEventListener("click", function () {
+          typeModal.classList.add("hidden");
+        });
+
+      /* Back (top + bottom) -> return to tracker WITHOUT saving.
+         resume the timer so an in-progress session keeps counting */
+      function backToTracker() {
+        if (pitches.length && !sessionRunning) startTimer();
+        showView("app");
+      }
+      document
+        .getElementById("summary-back")
+        .addEventListener("click", backToTracker);
+      document
+        .getElementById("summary-back-top")
+        .addEventListener("click", backToTracker);
+
+      /* Save Session -> persist to Supabase with the chosen type/opponent, then reset */
+      document
+        .getElementById("summary-save")
+        .addEventListener("click", async function () {
+          const summaryMsg = document.getElementById("summary-msg");
+          const statusEl = document.getElementById("save-status");
+          const type = summaryType;
+          const opponent =
+            type === "game"
+              ? document.getElementById("summary-opponent").value.trim()
+              : "";
+          const notes = document.getElementById("summary-notes").value.trim();
+          const durationSecs = elapsedSeconds();
+          summaryMsg.textContent = "Saving\u2026";
+          /* the JWT must be on the request or RLS rejects the insert (42501) \u2014
+             use this client's signed-in session and verify auth.uid() is set */
+          const {
+            data: { session },
+          } = await supabase.auth.getSession();
+          const user = session ? session.user : null;
+          console.log(
+            "[DR3] auth before insert \u2014 session:",
+            !!session,
+            "auth.uid():",
+            user ? user.id : null,
+          );
+          if (!user) {
+            summaryMsg.textContent =
+              "Not signed in \u2014 please log in again.";
+            return;
+          }
+          const sessionRow = {
+            id: currentSessionId,
+            user_id: user.id,
+            type: type,
+            session_type: type,
+            pitcher_name: null,
+            opponent: opponent || null,
+            description: null,
+            date: sessionStart.toISOString(),
+            duration_seconds: durationSecs,
+            notes: notes || null,
+            created_at: new Date().toISOString(),
+          };
+          const pitchRows = pitches.map(function (p) {
+            return {
+              id: p.id,
+              session_id: currentSessionId,
+              user_id: user.id,
+              seq: p.seq,
+              zone: p.zone,
+              is_strike: p.is_strike,
+              pitch_type: p.pitch_type,
+              x_pct: p.x_pct,
+              y_pct: p.y_pct,
+            };
+          });
+          /* back the session up to localStorage BEFORE hitting the network, so
+             a failed/partial upsert below still leaves the data recoverable
+             (the error messages tell the user it was "backed up locally") */
+          try {
+            const all = loadSessions();
+            all.unshift(
+              Object.assign({}, sessionRow, { pitches: pitches.slice() }),
+            );
+            saveSessions(all);
+          } catch (e) {}
+          /* upsert (not insert) so tapping Save again after an error retries
+             the same row id instead of creating a duplicate */
+          const { error: sErr } = await supabase
+            .from("sessions")
+            .upsert(sessionRow);
+          if (sErr) {
+            summaryMsg.textContent =
+              "Couldn't save to the database (backed up locally). Tap Save to retry.";
+            return;
+          }
+          const { error: pErr } = await supabase
+            .from("pitches")
+            .upsert(pitchRows);
+          if (pErr) {
+            summaryMsg.textContent =
+              "Pitches didn't save (backed up locally). Tap Save to retry.";
+            return;
+          }
+          statusEl.textContent = "Saved to your account \u2713";
+          resetSession();
+          loadHistory();
+          loadTrends();
+          showView("app");
+          setTimeout(function () {
+            statusEl.textContent = "";
+          }, 3000);
+        });
+
+      /* build the plain-text session report (downloaded as a .txt file).
+         returns { filename, text }. */
+      function buildSessionReport(c, dateLabel, typeWord, notes, durationSecs) {
+        const lines = [];
+        lines.push("DR3 Bullpen \u2014 Session Report");
+        lines.push("");
+        lines.push("Date: " + dateLabel);
+        lines.push("Type: " + typeWord);
+        if (durationSecs != null)
+          lines.push("Duration: " + fmtTime(durationSecs));
+        lines.push("");
+        lines.push("Total Pitches: " + c.total);
+        lines.push("Strikes: " + c.strikes);
+        lines.push("Balls: " + c.balls);
+        lines.push("Strike %: " + c.pct + "%");
+        lines.push("");
+        lines.push("Strike Zone Breakdown (zones 1-9):");
+        for (let z = 1; z <= 9; z++)
+          lines.push("  Zone " + z + ": " + (c.zoneCounts[z] || 0));
+        lines.push("");
+        lines.push("Ball Zone Breakdown (zones 11-14):");
+        [11, 12, 13, 14].forEach(function (z) {
+          lines.push("  Zone " + z + ": " + (c.ballCounts[z] || 0));
+        });
+        lines.push("");
+        lines.push("Pitch Type Breakdown:");
+        const tkeys = Object.keys(c.types);
+        if (!tkeys.length) {
+          lines.push("  (none)");
+        } else {
+          tkeys.forEach(function (t) {
+            const d = c.types[t];
+            const p = d.thrown ? Math.round((d.strikes / d.thrown) * 100) : 0;
+            lines.push(
+              "  " +
+                t +
+                ": " +
+                d.thrown +
+                " thrown, " +
+                d.strikes +
+                " strikes, " +
+                d.balls +
+                " balls (" +
+                p +
+                "% strikes)",
+            );
+          });
+        }
+        if (notes) {
+          lines.push("");
+          lines.push("Notes:");
+          lines.push(notes);
+        }
+        const filename =
+          "DR3-Bullpen-" +
+          typeWord +
+          "-" +
+          String(dateLabel).replace(/[^\w]+/g, "-") +
+          ".txt";
+        return { filename: filename, text: lines.join("\n") };
+      }
+
+      /* build + download a real .xlsx workbook from the saved-session detail.
+         currentReport (the .txt report) is left in place for the email body. */
+      function buildSessionWorkbook() {
+        const d = currentDetail;
+        const statusEl = document.getElementById("share-status");
+        if (!window.XLSX || !d) {
+          if (statusEl) statusEl.textContent = "Excel export unavailable.";
+          return;
+        }
+        try {
+          const c = d.stats;
+          const wb = XLSX.utils.book_new();
+
+          /* Summary */
+          const sumRows = [];
+          sumRows.push(["Date", d.dateLabel]);
+          sumRows.push(["Session Type", d.typeWord]);
+          if (d.typeWord === "Game" && d.opponent)
+            sumRows.push(["Opponent", d.opponent]);
+          if (d.durSecs != null) sumRows.push(["Duration", fmtTime(d.durSecs)]);
+          sumRows.push([]);
+          sumRows.push(["Total Pitches", c.total]);
+          sumRows.push(["Strikes", c.strikes]);
+          sumRows.push(["Balls", c.balls]);
+          sumRows.push(["Strike %", c.pct]);
+          sumRows.push(["Best Streak", c.bestStreak]);
+          if (d.notes) {
+            sumRows.push([]);
+            sumRows.push(["Notes", d.notes]);
+          }
+          const wsSum = XLSX.utils.aoa_to_sheet(sumRows);
+          wsSum["!cols"] = [{ wch: 16 }, { wch: 44 }];
+          XLSX.utils.book_append_sheet(wb, wsSum, "Summary");
+
+          /* Strike Zones (1-9) */
+          const zRows = [["Zone", "Count"]];
+          for (let z = 1; z <= 9; z++) zRows.push([z, c.zoneCounts[z] || 0]);
+          const wsZ = XLSX.utils.aoa_to_sheet(zRows);
+          wsZ["!cols"] = [{ wch: 8 }, { wch: 8 }];
+          XLSX.utils.book_append_sheet(wb, wsZ, "Strike Zones");
+
+          /* Ball Zones (11-14) */
+          const bRows = [["Zone", "Count"]];
+          [11, 12, 13, 14].forEach(function (z) {
+            bRows.push([z, c.ballCounts[z] || 0]);
+          });
+          const wsB = XLSX.utils.aoa_to_sheet(bRows);
+          wsB["!cols"] = [{ wch: 8 }, { wch: 8 }];
+          XLSX.utils.book_append_sheet(wb, wsB, "Ball Zones");
+
+          /* Pitch Types (percent columns are plain numbers, "%" lives in the
+             header so the cells stay sortable) */
+          const ptRows = [
+            ["Pitch", "Thrown", "Strikes", "Balls", "Strike %", "% of Total"],
+          ];
+          Object.keys(c.types).forEach(function (t) {
+            const x = c.types[t];
+            const sp = x.thrown ? Math.round((x.strikes / x.thrown) * 100) : 0;
+            const tp = c.total ? Math.round((x.thrown / c.total) * 100) : 0;
+            ptRows.push([t, x.thrown, x.strikes, x.balls, sp, tp]);
+          });
+          const wsP = XLSX.utils.aoa_to_sheet(ptRows);
+          wsP["!cols"] = [
+            { wch: 16 },
+            { wch: 9 },
+            { wch: 9 },
+            { wch: 8 },
+            { wch: 10 },
+            { wch: 11 },
+          ];
+          XLSX.utils.book_append_sheet(wb, wsP, "Pitch Types");
+
+          /* Pitches (raw log, sorted by seq) */
+          const pRows = [["#", "Zone", "Result", "Pitch Type"]];
+          (d.pitches || [])
+            .slice()
+            .sort(function (a, b) {
+              return (a.seq || 0) - (b.seq || 0);
+            })
+            .forEach(function (p) {
+              pRows.push([
+                p.seq,
+                p.zone,
+                p.is_strike ? "Strike" : "Ball",
+                p.pitch_type || "",
+              ]);
+            });
+          const wsPitch = XLSX.utils.aoa_to_sheet(pRows);
+          wsPitch["!cols"] = [
+            { wch: 6 },
+            { wch: 8 },
+            { wch: 10 },
+            { wch: 16 },
+          ];
+          XLSX.utils.book_append_sheet(wb, wsPitch, "Pitches");
+
+          const filename =
+            "DR3-Bullpen-" +
+            d.typeWord +
+            "-" +
+            String(d.dateLabel).replace(/[^\w]+/g, "-") +
+            ".xlsx";
+          XLSX.writeFile(wb, filename);
+        } catch (e) {
+          if (statusEl) statusEl.textContent = "Couldn't build the Excel file.";
+        }
+      }
+
+      /* download button on the read-only detail view -> save an .xlsx workbook */
+      let currentReport = null;
+      const emailBtn = document.getElementById("summary-email");
+      emailBtn.addEventListener("click", function () {
+        buildSessionWorkbook();
+      });
+
+      /* Chart.js plugin: draw each doughnut slice's % of the total inside the
+         arc. Used by the on-screen Pitch-Type chart and the offscreen PDF copy.
+         White fill + dark outline keeps it legible on any slice color; tiny
+         slices (<6%) are skipped so labels don't crowd. Font scales with the
+         chart, so the larger PDF canvas naturally gets larger labels. */
+      const doughnutPercentPlugin = {
+        id: "doughnutPercent",
+        afterDatasetsDraw(chart) {
+          const ds = chart.data.datasets && chart.data.datasets[0];
+          if (!ds) return;
+          const meta = chart.getDatasetMeta(0);
+          if (!meta || meta.hidden || !meta.data) return;
+          const values = ds.data || [];
+          let total = 0;
+          values.forEach(function (v) {
+            total += Number(v) || 0;
+          });
+          if (!total) return;
+          const ctx = chart.ctx;
+          const area = chart.chartArea || {};
+          const size = Math.max(
+            10,
+            Math.round(Math.min(area.width || 0, area.height || 0) / 15),
+          );
+          ctx.save();
+          ctx.textAlign = "center";
+          ctx.textBaseline = "middle";
+          ctx.font =
+            "bold " +
+            size +
+            'px -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif';
+          ctx.lineWidth = Math.max(2, size / 5);
+          ctx.lineJoin = "round";
+          ctx.strokeStyle = "rgba(0,0,0,0.78)";
+          ctx.fillStyle = "#ffffff";
+          meta.data.forEach(function (arc, i) {
+            const value = Number(values[i]) || 0;
+            if (!value) return;
+            const pct = Math.round((value / total) * 100);
+            if (pct < 6) return;
+            const p = arc.getProps(
+              [
+                "x",
+                "y",
+                "startAngle",
+                "endAngle",
+                "innerRadius",
+                "outerRadius",
+              ],
+              true,
+            );
+            const angle = (p.startAngle + p.endAngle) / 2;
+            const r = (p.innerRadius + p.outerRadius) / 2;
+            const lx = p.x + Math.cos(angle) * r;
+            const ly = p.y + Math.sin(angle) * r;
+            const label = pct + "%";
+            ctx.strokeText(label, lx, ly);
+            ctx.fillText(label, lx, ly);
+          });
+          ctx.restore();
+        },
+      };
+
+      /* the saved session whose videos are currently shown / being edited */
+      let currentVideoSessionId = null;
+
+      /* ---------- PDF report (jsPDF) ---------- */
+      let currentDetail = null;
+      function buildPdf() {
+        if (!window.jspdf || !currentDetail) return;
+        const d = currentDetail;
+        const c = d.stats;
+        const doc = new window.jspdf.jsPDF({ unit: "pt", format: "a4" });
+        const left = 40;
+        let y = 52;
+        function line(txt, gap) {
+          if (y > 780) {
+            doc.addPage();
+            y = 52;
+          }
+          doc.text(txt, left, y);
+          y += gap || 16;
+        }
+
+        /* header */
+        doc.setFont("helvetica", "bold");
+        doc.setFontSize(22);
+        doc.setTextColor(215, 42, 154);
+        doc.text("DR3 BULLPEN", left, y);
+        y += 10;
+        doc.setDrawColor(215, 42, 154);
+        doc.setLineWidth(2);
+        doc.line(left, y, 555, y);
+        y += 26;
+
+        doc.setTextColor(30, 30, 30);
+        doc.setFont("helvetica", "normal");
+        doc.setFontSize(11);
+        line("Date: " + d.dateLabel);
+        line("Type: " + d.typeWord);
+        if (d.durSecs != null) line("Duration: " + fmtTime(d.durSecs));
+        y += 6;
+
+        doc.setFont("helvetica", "bold");
+        line("Totals");
+        doc.setFont("helvetica", "normal");
+        line(
+          "Pitches: " +
+            c.total +
+            "    Strikes: " +
+            c.strikes +
+            "    Balls: " +
+            c.balls +
+            "    Strike %: " +
+            c.pct +
+            "%",
+        );
+        y += 6;
+
+        doc.setFont("helvetica", "bold");
+        line("Strike Zone Breakdown (zones 1-9)");
+        doc.setFont("helvetica", "normal");
+        for (let z = 1; z <= 9; z += 3) {
+          line(
+            "Zone " +
+              z +
+              ": " +
+              (c.zoneCounts[z] || 0) +
+              "      Zone " +
+              (z + 1) +
+              ": " +
+              (c.zoneCounts[z + 1] || 0) +
+              "      Zone " +
+              (z + 2) +
+              ": " +
+              (c.zoneCounts[z + 2] || 0),
+          );
+        }
+        doc.setFont("helvetica", "bold");
+        line("Ball Zones (11-14)");
+        doc.setFont("helvetica", "normal");
+        line(
+          "Zone 11: " +
+            (c.ballCounts[11] || 0) +
+            "      Zone 12: " +
+            (c.ballCounts[12] || 0) +
+            "      Zone 13: " +
+            (c.ballCounts[13] || 0) +
+            "      Zone 14: " +
+            (c.ballCounts[14] || 0),
+        );
+        y += 6;
+
+        doc.setFont("helvetica", "bold");
+        line("Pitch Type Breakdown");
+        doc.setFont("helvetica", "normal");
+        const tkeys = Object.keys(c.types);
+        if (!tkeys.length) {
+          line("(none)");
+        } else {
+          tkeys.forEach(function (t) {
+            const x = c.types[t];
+            const p = x.thrown ? Math.round((x.strikes / x.thrown) * 100) : 0;
+            line(
+              t +
+                ": " +
+                x.thrown +
+                " thrown, " +
+                x.strikes +
+                " strikes, " +
+                x.balls +
+                " balls (" +
+                p +
+                "% strikes)",
+            );
+          });
+        }
+        y += 6;
+
+        if (d.shareUrl) {
+          doc.setFont("helvetica", "bold");
+          line("Shareable Link");
+          doc.setFont("helvetica", "normal");
+          doc.setTextColor(40, 80, 200);
+          doc.splitTextToSize(d.shareUrl, 515).forEach(function (l) {
+            line(l, 14);
+          });
+          doc.setTextColor(30, 30, 30);
+          y += 6;
+        }
+
+        /* embed a trend chart image if one has been rendered */
+        try {
+          const canvas = document.getElementById("chart-strikepct");
+          if (canvas && trendCharts["chart-strikepct"]) {
+            const img = canvas.toDataURL("image/png", 1.0);
+            const w = 515,
+              h = 170;
+            if (y + h + 24 > 800) {
+              doc.addPage();
+              y = 52;
+            }
+            doc.setFont("helvetica", "bold");
+            line("Strike % Trend");
+            doc.setFont("helvetica", "normal");
+            doc.addImage(img, "PNG", left, y, w, h);
+            y += h;
+          }
+        } catch (e) {}
+
+        /* embed the Pitch-Type Distribution doughnut, rendered sharp from an
+           offscreen high-res canvas (same data/colors as the chart-types
+           doughnut). Guarded so it never blocks the rest of the PDF. */
+        try {
+          const tk = Object.keys(c.types);
+          if (window.Chart && tk.length) {
+            const targetW = 320,
+              targetH = 300,
+              hiScale = 3;
+            const off = document.createElement("canvas");
+            off.style.position = "fixed";
+            off.style.left = "-10000px";
+            off.style.top = "0";
+            off.style.width = targetW + "px";
+            off.style.height = targetH + "px";
+            document.body.appendChild(off);
+            let tmpChart = null;
+            try {
+              tmpChart = new Chart(off, {
+                type: "doughnut",
+                data: {
+                  labels: tk,
+                  datasets: [
+                    {
+                      data: tk.map(function (k) {
+                        return c.types[k].thrown;
+                      }),
+                      backgroundColor: tk.map(function (_k, i) {
+                        return TYPE_PALETTE[i % TYPE_PALETTE.length];
+                      }),
+                      borderColor: "#ffffff",
+                      borderWidth: 2,
+                    },
+                  ],
+                },
+                options: {
+                  responsive: false,
+                  maintainAspectRatio: false,
+                  animation: false,
+                  devicePixelRatio: hiScale,
+                  plugins: {
+                    legend: {
+                      display: true,
+                      position: "bottom",
+                      labels: {
+                        color: "#1e1e1e",
+                        boxWidth: 12,
+                        padding: 10,
+                      },
+                    },
+                  },
+                },
+                plugins: [doughnutPercentPlugin],
+              });
+              const img2 = off.toDataURL("image/png", 1.0);
+              const w2 = 300,
+                h2 = 280;
+              if (y + h2 + 24 > 800) {
+                doc.addPage();
+                y = 52;
+              }
+              doc.setTextColor(30, 30, 30);
+              doc.setFont("helvetica", "bold");
+              line("Pitch-Type Distribution");
+              doc.setFont("helvetica", "normal");
+              doc.addImage(img2, "PNG", left, y, w2, h2);
+              y += h2;
+            } finally {
+              if (tmpChart) tmpChart.destroy();
+              if (off.parentNode) off.parentNode.removeChild(off);
+            }
+          }
+        } catch (e) {}
+
+        const fname =
+          "dr3-bullpen-" +
+          String(d.dateLabel).replace(/[^\w]+/g, "-") +
+          ".pdf";
+        doc.save(fname);
+      }
+      document.getElementById("summary-pdf").addEventListener("click", buildPdf);
+
+      /* ---------- share buttons (read-only detail view) ---------- */
+      const shareBlock = document.getElementById("share-block");
+      const shareStatusEl = document.getElementById("share-status");
+      let currentShareUrl = "";
+      let currentShareText = "";
+      let currentShareMailto = "";
+      function flashShareStatus(t) {
+        shareStatusEl.textContent = t;
+        setTimeout(function () {
+          shareStatusEl.textContent = "";
+        }, 2500);
+      }
+      document
+        .getElementById("share-copy")
+        .addEventListener("click", async function () {
+          if (!currentShareUrl) return;
+          try {
+            await navigator.clipboard.writeText(currentShareUrl);
+            flashShareStatus("Link copied!");
+          } catch (e) {
+            /* fallback for browsers without clipboard API / non-secure context */
+            const ta = document.createElement("textarea");
+            ta.value = currentShareUrl;
+            ta.style.position = "fixed";
+            ta.style.opacity = "0";
+            document.body.appendChild(ta);
+            ta.focus();
+            ta.select();
+            let ok = false;
+            try {
+              ok = document.execCommand("copy");
+            } catch (e2) {}
+            document.body.removeChild(ta);
+            flashShareStatus(
+              ok
+                ? "Link copied!"
+                : "Couldn't copy — long-press the link instead.",
+            );
+          }
+        });
+      document
+        .getElementById("share-text")
+        .addEventListener("click", function () {
+          if (currentShareText) window.location.href = currentShareText;
+        });
+      document
+        .getElementById("share-email")
+        .addEventListener("click", function () {
+          if (currentShareMailto) window.location.href = currentShareMailto;
+        });
+
+      /* open a saved session as a read-only summary (no save controls) */
+      async function openSummaryDetail(row) {
+        const id = row.getAttribute("data-session-id");
+        document.getElementById("summary-save-block").style.display = "none";
+        emailBtn.style.display = "none";
+        shareBlock.style.display = "none";
+        const dateLabel = row.getAttribute("data-date") || "";
+        const rawType = row.getAttribute("data-type") || "bullpen";
+        const typeWord = rawType === "game" ? "Game" : "Bullpen";
+        const typeLabel = rawType.toUpperCase();
+        const opp = row.getAttribute("data-opponent");
+        const notes = row.getAttribute("data-notes");
+        const durRaw = parseInt(row.getAttribute("data-duration") || "", 10);
+        const durSecs = isNaN(durRaw) ? null : durRaw;
+        const shareToken = row.getAttribute("data-share-token") || "";
+        document.getElementById("summary-sub").textContent = [
+          dateLabel,
+          typeLabel,
+          durSecs != null ? "Time " + fmtTime(durSecs) : "",
+          opp ? "vs " + opp : "",
+        ]
+          .filter(Boolean)
+          .join(" \u2022 ");
+        document.getElementById("summary-body").innerHTML =
+          '<div class="empty">Loading\u2026</div>';
+        showView("summary");
+        const { data, error } = await supabase
+          .from("pitches")
+          .select("seq, zone, is_strike, pitch_type")
+          .eq("session_id", id);
+        if (error || !data) {
+          document.getElementById("summary-body").innerHTML =
+            '<div class="empty">Couldn\'t load this session.</div>';
+          return;
+        }
+        const stats = summaryStats(data);
+        renderSummary(data, notes);
+        /* prepare the downloadable report from the same stats the summary shows */
+        currentReport = buildSessionReport(
+          stats,
+          dateLabel,
+          typeWord,
+          notes,
+          durSecs,
+        );
+        emailBtn.style.display = "block";
+        document.getElementById("summary-pdf").style.display = "block";
+
+        /* shareable link for this bullpen (built from the live origin) */
+        let shareUrl = "";
+        if (shareToken) {
+          shareUrl =
+            window.location.origin +
+            window.location.pathname +
+            "?share=" +
+            shareToken;
+          const intro = "Check out my DR3 Bullpen session";
+          currentShareUrl = shareUrl;
+          currentShareText =
+            "sms:?body=" + encodeURIComponent(intro + ": " + shareUrl);
+          const subj =
+            "DR3 Bullpen \u2014 " + typeWord + " session, " + dateLabel;
+          const body = intro + ":\n" + shareUrl + "\n\n" + currentReport.text;
+          currentShareMailto =
+            "mailto:?subject=" +
+            encodeURIComponent(subj) +
+            "&body=" +
+            encodeURIComponent(body);
+          shareBlock.style.display = "";
+        } else {
+          currentShareUrl = "";
+          currentShareText = "";
+          currentShareMailto = "";
+          shareBlock.style.display = "none";
+        }
+
+        /* stash everything the PDF report + Excel workbook need */
+        currentDetail = {
+          stats: stats,
+          dateLabel: dateLabel,
+          typeWord: typeWord,
+          durSecs: durSecs,
+          notes: notes,
+          shareUrl: shareUrl,
+          pitches: data,
+          opponent: opp,
+        };
+
+        /* Videos are owner-only: show + load them for this saved session */
+        currentVideoSessionId = id;
+        loadVideos(id);
+        document.getElementById("videos-block").style.display = "";
+      }
+
+      /* HTML-escape a value before injecting it into innerHTML (guards every
+         user-supplied string: notes, opponent, pitch types, video names...) */
+      function esc(s) {
+        return String(s == null ? "" : s).replace(/[&<>"]/g, function (c) {
+          return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c];
+        });
+      }
+
+      /* =========================================================
+         VIDEOS  —  owner-only links attached to a saved session.
+         Each session can hold up to 10 video links. The video itself
+         lives in the user's iCloud; we only store the link in the
+         session_videos table. RLS limits every row to its owner.
+      ========================================================= */
+      const videoModal = document.getElementById("video-modal");
+
+      /* track how many videos the current session has, so we can
+         enforce the 10-video limit before opening the modal */
+      let currentVideoCount = 0;
+
+      async function loadVideos(sessionId) {
+        const block = document.getElementById("videos-block");
+        const { data, error } = await supabase
+          .from("session_videos")
+          .select("id, name, description, url")
+          .eq("session_id", sessionId)
+          .order("created_at", { ascending: true });
+        const vids = error || !data ? [] : data;
+        currentVideoCount = vids.length;
+        let html = '<p class="section-label">Videos</p>';
+        vids.forEach(function (v) {
+          html +=
+            '<div class="video-row">' +
+            '<a href="' +
+            esc(v.url) +
+            '" target="_blank" rel="noopener noreferrer">' +
+            '<div class="v-name">' +
+            esc(v.name) +
+            "</div>" +
+            (v.description
+              ? '<div class="v-desc">' + esc(v.description) + "</div>"
+              : "") +
+            "</a>" +
+            '<button class="video-del" data-vid="' +
+            esc(v.id) +
+            '">×</button>' +
+            "</div>";
+        });
+        /* up to 10 videos: offer an Add button; at 10: show the limit note */
+        if (vids.length < 10) {
+          html +=
+            '<button class="btn btn-outline" id="video-add">Add Video</button>';
+        } else {
+          html += '<p class="finish-msg">10 video limit reached.</p>';
+        }
+        block.innerHTML = html;
+      }
+
+      async function deleteVideo(id) {
+        /* RLS already restricts deletes to the user's own rows */
+        await supabase.from("session_videos").delete().eq("id", id);
+        loadVideos(currentVideoSessionId);
+      }
+
+      /* delegated clicks inside the videos block: Add button + × delete */
+      document
+        .getElementById("videos-block")
+        .addEventListener("click", function (e) {
+          if (e.target.id === "video-add") {
+            /* re-check the count is still under 10 before opening */
+            if (currentVideoCount >= 10) return;
+            document.getElementById("video-name").value = "";
+            document.getElementById("video-desc").value = "";
+            document.getElementById("video-url").value = "";
+            document.getElementById("video-msg").textContent = "";
+            videoModal.classList.remove("hidden");
+            return;
+          }
+          const del = e.target.closest(".video-del");
+          if (del) deleteVideo(del.getAttribute("data-vid"));
+        });
+
+      /* Cancel or backdrop click closes the modal */
+      document
+        .getElementById("video-cancel")
+        .addEventListener("click", function () {
+          videoModal.classList.add("hidden");
+        });
+      videoModal.addEventListener("click", function (e) {
+        if (e.target === videoModal) videoModal.classList.add("hidden");
+      });
+
+      document
+        .getElementById("video-save")
+        .addEventListener("click", async function () {
+          const name = document.getElementById("video-name").value.trim();
+          const description = document
+            .getElementById("video-desc")
+            .value.trim();
+          const url = document.getElementById("video-url").value.trim();
+          const msg = document.getElementById("video-msg");
+          if (!name) {
+            msg.textContent = "Please enter a name.";
+            return;
+          }
+          if (!/^https?:\/\//.test(url)) {
+            msg.textContent = "Please enter a valid link (http:// or https://).";
+            return;
+          }
+          /* inserts run as the signed-in user, or RLS rejects them */
+          const {
+            data: { session },
+          } = await supabase.auth.getSession();
+          const user = session && session.user;
+          if (!user) {
+            msg.textContent = "Please log in again.";
+            return;
+          }
+          const { error } = await supabase.from("session_videos").insert({
+            session_id: currentVideoSessionId,
+            user_id: user.id,
+            name: name,
+            description: description || null,
+            url: url,
+          });
+          if (error) {
+            msg.textContent = error.message;
+            return;
+          }
+          videoModal.classList.add("hidden");
+          loadVideos(currentVideoSessionId);
+        });
+
+      /* ---------- saved-session history list ----------
+         fetch this user's sessions (newest first, with a count of strike
+         pitches) and render the tappable rows under "Saved Sessions". each
+         row stashes its fields in data-* attributes that openSummaryDetail
+         reads back when tapped. */
+      async function loadHistory() {
+        const el = document.getElementById("history");
+        /* reads must run as the signed-in user, or RLS returns nothing */
+        const {
+          data: { session },
+        } = await supabase.auth.getSession();
+        if (!session) {
+          el.innerHTML =
+            '<div class="empty">Log in to see your saved sessions.</div>';
+          return;
+        }
+        const { data, error } = await supabase
+          .from("sessions")
+          .select(
+            "id, date, type, session_type, opponent, description, notes, duration_seconds, share_token, pitches(is_strike)",
+          )
+          .order("date", { ascending: false });
+        if (error || !data || !data.length) {
+          el.innerHTML =
+            '<div class="empty">No saved sessions yet. Log some pitches and tap Finish Session.</div>';
+          return;
+        }
+        el.innerHTML = data
+          .map(function (s) {
+            const ps = s.pitches || [];
+            let strikes = 0;
+            ps.forEach(function (p) {
+              if (p.is_strike) strikes++;
+            });
+            const pct = ps.length ? Math.round((strikes / ps.length) * 100) : 0;
+            const d = new Date(s.date);
+            const stype = s.session_type || s.type || "bullpen";
+            const badgeCls = stype === "game" ? "badge game" : "badge";
+            const durTxt =
+              s.duration_seconds != null
+                ? " \u2022 " + fmtTime(s.duration_seconds)
+                : "";
+            return (
+              '<div class="hist-row" data-session-id="' +
+              esc(s.id) +
+              '" data-date="' +
+              esc(d.toLocaleDateString()) +
+              '" data-type="' +
+              esc(stype) +
+              '" data-opponent="' +
+              esc(s.opponent || "") +
+              '" data-notes="' +
+              esc(s.notes || "") +
+              '" data-duration="' +
+              esc(s.duration_seconds == null ? "" : s.duration_seconds) +
+              '" data-share-token="' +
+              esc(s.share_token || "") +
+              '">' +
+              "<div><strong>" +
+              d.toLocaleDateString() +
+              '</strong><span class="' +
+              badgeCls +
+              '">' +
+              esc(stype) +
+              "</span>" +
+              "<small>" +
+              ps.length +
+              " pitches \u2022 " +
+              strikes +
+              " strikes" +
+              durTxt +
+              (s.description ? " \u2022 " + esc(s.description) : "") +
+              "</small></div>" +
+              '<div class="hist-pct">' +
+              pct +
+              "%</div></div>"
+            );
+          })
+          .join("");
+      }
+
+      /* =========================================================
+   TRENDS  \u2014  Chart.js graphs across the user's sessions
+   (loaded oldest -> newest from Supabase)
+   ========================================================= */
+      const PINK = "#d72a9a";
+      const TYPE_PALETTE = [
+        "#d72a9a",
+        "#7a1f5c",
+        "#e87bc0",
+        "#5a5a5a",
+        "#9b9b9b",
+        "#3a7bd5",
+      ];
+      const trendCharts = {};
+
+      function showTrendsEmpty(text) {
+        document.getElementById("trends-wrap").style.display = "none";
+        const empty = document.getElementById("trends-empty");
+        empty.style.display = "";
+        empty.textContent = text;
+      }
+      function makeChart(id, config) {
+        const ctx = document.getElementById(id);
+        if (!ctx) return;
+        if (trendCharts[id]) trendCharts[id].destroy();
+        trendCharts[id] = new Chart(ctx, config);
+      }
+
+      async function loadTrends() {
+        if (!window.Chart) return;
+        const {
+          data: { session },
+        } = await supabase.auth.getSession();
+        if (!session) {
+          showTrendsEmpty("Log in to see your trends.");
+          return;
+        }
+        const { data, error } = await supabase
+          .from("sessions")
+          .select(
+            "date, session_type, type, duration_seconds, pitches(is_strike, pitch_type)",
+          )
+          .order("date", { ascending: true });
+        if (error || !data || !data.length) {
+          showTrendsEmpty(
+            "Not enough data yet \u2014 save a session or two to see your trends.",
+          );
+          return;
+        }
+
+        const labels = [],
+          strikePct = [],
+          totals = [],
+          durMin = [];
+        const typeTotals = {};
+        let anyPitches = false;
+        data.forEach(function (s) {
+          const ps = s.pitches || [];
+          let strikes = 0;
+          ps.forEach(function (p) {
+            if (p.is_strike) strikes++;
+            const t = p.pitch_type || "Unknown";
+            typeTotals[t] = (typeTotals[t] || 0) + 1;
+          });
+          if (ps.length) anyPitches = true;
+          labels.push(new Date(s.date).toLocaleDateString());
+          strikePct.push(ps.length ? Math.round((strikes / ps.length) * 100) : 0);
+          totals.push(ps.length);
+          durMin.push(
+            /* seconds -> minutes, rounded to one decimal place for the chart */
+            s.duration_seconds != null
+              ? Math.round((s.duration_seconds / 60) * 10) / 10
+              : 0,
+          );
+        });
+        if (!anyPitches) {
+          showTrendsEmpty(
+            "Not enough data yet \u2014 save a session or two to see your trends.",
+          );
+          return;
+        }
+
+        document.getElementById("trends-empty").style.display = "none";
+        document.getElementById("trends-wrap").style.display = "";
+
+        Chart.defaults.color = "#999999";
+        const grid = { color: "rgba(255,255,255,0.06)" };
+        const base = {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { display: false } },
+        };
+
+        makeChart("chart-strikepct", {
+          type: "line",
+          data: {
+            labels: labels,
+            datasets: [
+              {
+                data: strikePct,
+                borderColor: PINK,
+                backgroundColor: "rgba(215,42,154,0.15)",
+                borderWidth: 2,
+                tension: 0.3,
+                fill: true,
+                pointBackgroundColor: PINK,
+              },
+            ],
+          },
+          options: Object.assign({}, base, {
+            scales: {
+              y: {
+                beginAtZero: true,
+                max: 100,
+                grid: grid,
+                ticks: {
+                  callback: function (v) {
+                    return v + "%";
+                  },
+                },
+              },
+              x: { grid: grid },
+            },
+          }),
+        });
+
+        makeChart("chart-totals", {
+          type: "bar",
+          data: { labels: labels, datasets: [{ data: totals, backgroundColor: PINK }] },
+          options: Object.assign({}, base, {
+            scales: {
+              y: { beginAtZero: true, grid: grid, ticks: { precision: 0 } },
+              x: { grid: grid },
+            },
+          }),
+        });
+
+        makeChart("chart-duration", {
+          type: "line",
+          data: {
+            labels: labels,
+            datasets: [
+              {
+                data: durMin,
+                borderColor: PINK,
+                backgroundColor: "rgba(215,42,154,0.15)",
+                borderWidth: 2,
+                tension: 0.3,
+                pointBackgroundColor: PINK,
+              },
+            ],
+          },
+          options: Object.assign({}, base, {
+            scales: {
+              y: { beginAtZero: true, grid: grid },
+              x: { grid: grid },
+            },
+          }),
+        });
+
+        const tkeys = Object.keys(typeTotals);
+        makeChart("chart-types", {
+          type: "doughnut",
+          data: {
+            labels: tkeys,
+            datasets: [
+              {
+                data: tkeys.map(function (k) {
+                  return typeTotals[k];
+                }),
+                backgroundColor: tkeys.map(function (_k, i) {
+                  return TYPE_PALETTE[i % TYPE_PALETTE.length];
+                }),
+                borderColor: "#141414",
+                borderWidth: 2,
+              },
+            ],
+          },
+          options: Object.assign({}, base, {
+            plugins: {
+              legend: {
+                display: true,
+                position: "bottom",
+                labels: { boxWidth: 12, padding: 10 },
+              },
+            },
+          }),
+          plugins: [doughnutPercentPlugin],
+        });
+      }
+
+      /* explicit "View Past Sessions" loader (also reloaded after each save) */
+      document
+        .getElementById("btn-view-sessions")
+        .addEventListener("click", function () {
+          document.getElementById("history").innerHTML =
+            '<div class="empty">Loading\u2026</div>';
+          loadHistory();
+          loadTrends();
+        });
+
+      /* clicking a saved session opens the read-only summary detail */
+      document
+        .getElementById("history")
+        .addEventListener("click", function (e) {
+          const row = e.target.closest("[data-session-id]");
+          if (row) openSummaryDetail(row);
+        });
+
+      /* =========================================================
+   SHARE VIEW  —  public, read-only, no login. Reached via
+   ?share=<token>; data comes from the get_shared_bullpen RPC.
+   ========================================================= */
+      /* the RPC's exact shape isn't fixed, so accept either a JSON object
+         ({ ...meta, pitches:[...] }) or a flat array of pitch rows */
+      function normalizeShared(data) {
+        if (data == null) return null;
+        let obj = data;
+        if (Array.isArray(data)) {
+          if (!data.length) return null;
+          if ("zone" in data[0] && !("pitches" in data[0])) {
+            return { meta: {}, pitches: data };
+          }
+          obj = data[0];
+        }
+        if (!obj || typeof obj !== "object") return null;
+        const pitches = obj.pitches || obj.pitch_rows || [];
+        return { meta: obj, pitches: pitches };
+      }
+
+      async function renderSharedView(token) {
+        document.querySelectorAll(".view").forEach(function (v) {
+          v.classList.remove("active");
+        });
+        document.getElementById("view-summary").classList.add("active");
+        document.getElementById("summary-save-block").style.display = "none";
+        document.getElementById("summary-email").style.display = "none";
+        document.getElementById("summary-pdf").style.display = "none";
+        document.getElementById("share-block").style.display = "none";
+        /* never show Videos on the public share view */
+        document.getElementById("videos-block").style.display = "none";
+        document.getElementById("summary-back").style.display = "none";
+        document.getElementById("summary-back-top").style.display = "none";
+        document.getElementById("summary-sub").textContent =
+          "Loading shared bullpen…";
+        document.getElementById("summary-body").innerHTML =
+          '<div class="empty">Loading…</div>';
+
+        const { data, error } = await supabase.rpc("get_shared_bullpen", {
+          p_token: token,
+        });
+        const norm = error ? null : normalizeShared(data);
+        if (!norm) {
+          document.getElementById("summary-sub").textContent = "Shared Bullpen";
+          document.getElementById("summary-body").innerHTML =
+            '<div class="empty">Bullpen not found.</div>';
+          return;
+        }
+        const meta = norm.meta || {};
+        const stype = meta.session_type || meta.type || "bullpen";
+        const dateLabel = meta.date
+          ? new Date(meta.date).toLocaleDateString()
+          : "";
+        const dur =
+          meta.duration_seconds != null ? fmtTime(meta.duration_seconds) : "";
+        document.getElementById("summary-sub").textContent = [
+          dateLabel,
+          stype.toUpperCase(),
+          dur ? "Time " + dur : "",
+        ]
+          .filter(Boolean)
+          .join(" • ");
+        renderSummary(norm.pitches || [], meta.notes || null);
+      }
+
+      updateStats();
+      if (SHARE_TOKEN) {
+        renderSharedView(SHARE_TOKEN);
+      } else {
+        loadHistory();
+        loadTrends();
+      }
+    </script>
+  </body>
+</html>

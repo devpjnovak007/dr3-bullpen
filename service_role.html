@@ -1,0 +1,902 @@
+<!DOCTYPE html>
+<!-- saved from url=(0027)https://dr3-app.vercel.app/ -->
+<html><head><meta http-equiv="Content-Type" content="text/html; charset=UTF-8"><style>
+    .sc-placeholder{background:color-mix(in srgb,currentColor 8%,transparent);
+      border:1px solid color-mix(in srgb,currentColor 50%,transparent);
+      border-radius:2px;box-sizing:border-box;overflow:hidden}
+    @keyframes sc-shine{0%{background-position:100% 50%}100%{background-position:0% 50%}}
+    html.sc-dc-streaming .sc-placeholder,
+    html.sc-dc-streaming .sc-interp.sc-missing{position:relative;
+      background:color-mix(in srgb,currentColor 5%,transparent);
+      border-color:transparent}
+    html.sc-dc-streaming .sc-placeholder::before,
+    html.sc-dc-streaming .sc-interp.sc-missing::before{content:'';
+      position:absolute;inset:0;pointer-events:none;
+      background:linear-gradient(90deg,rgba(217,119,87,0) 25%,rgba(247,225,211,.95) 37%,rgba(217,119,87,0) 63%);
+      background-size:400% 100%;animation:sc-shine 1.4s ease infinite}
+    html.sc-dc-streaming .sc-placeholder:nth-child(n+9 of .sc-placeholder)::before,
+    html.sc-dc-streaming .sc-interp.sc-missing:nth-child(n+9 of .sc-interp.sc-missing)::before{animation:none;
+      background:color-mix(in srgb,currentColor 8%,transparent)}
+    .sc-placeholder-error{padding:4px 8px;font:11px/1.4 ui-monospace,monospace;
+      color:color-mix(in srgb,currentColor 70%,transparent);word-break:break-word}
+    .sc-interp.sc-missing{display:inline-block;width:2em;height:1em;overflow:hidden;
+      vertical-align:text-bottom;background:rgba(255,255,255,.3);border:1px solid rgba(0,0,0,.5);
+      border-radius:2px;box-sizing:border-box;color:transparent;
+      user-select:none}
+    .sc-interp.sc-unresolved{font-family:ui-monospace,monospace;font-size:.85em;
+      color:color-mix(in srgb,currentColor 50%,transparent);
+      background:color-mix(in srgb,currentColor 10%,transparent);border-radius:3px;
+      padding:0 3px}
+    .sc-host.sc-has-error{position:relative}
+    .sc-logic-error{position:absolute;top:8px;left:8px;z-index:2147483647;max-width:60ch;
+      padding:6px 10px;background:#b00020;color:#fff;font:12px/1.4 ui-monospace,monospace;
+      border-radius:4px;white-space:pre-wrap;pointer-events:none}
+    /* Mirrors PRINT_BASELINE_CSS in apps/web deck-stage-export.ts — keep both
+       in sync until dc-runtime regains a build step. */
+    @media print {
+      @page { margin: 0.5cm; }
+      figure, table { break-inside: avoid; }
+      #dc-root, #dc-root > .sc-host { height: auto; }
+      *, *::before, *::after {
+        print-color-adjust: exact; -webkit-print-color-adjust: exact;
+        backdrop-filter: none !important; -webkit-backdrop-filter: none !important;
+        animation-delay: -99s !important; animation-duration: .001s !important;
+        animation-iteration-count: 1 !important; animation-fill-mode: both !important;
+        animation-play-state: running !important; transition-duration: 0s !important;
+      }
+    }
+  </style><script>window.__resources = {};</script>
+
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="blob:https://dr3-app.vercel.app/65277788-26d4-4e95-a4b8-3cda2ddb0321"></script>
+<style>x-dc{display:none!important}</style><script src="./service_role_files/react.production.min.js.download" integrity="sha384-DGyLxAyjq0f9SPpVevD6IgztCFlnMF6oW/XQGmfe+IsZ8TqEiDrcHkMLKI6fiB/Z" crossorigin="anonymous"></script><script src="./service_role_files/react-dom.production.min.js.download" integrity="sha384-gTGxhz21lVGYNMcdJOyq01Edg0jhn/c22nsx0kyqP0TxaV5WVdsSH1fSDUf5YJj1" crossorigin="anonymous"></script><link rel="preconnect" href="https://fonts.googleapis.com/" data-dc-tpl="1"><link rel="preconnect" href="https://fonts.gstatic.com/" data-dc-tpl="2"><style data-dc-tpl="3">/* cyrillic-ext */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("blob:https://dr3-app.vercel.app/fa97bf3e-a405-4f2d-b658-9fc15982c572") format('woff2');
+  unicode-range: U+0460-052F, U+1C80-1C8A, U+20B4, U+2DE0-2DFF, U+A640-A69F, U+FE2E-FE2F;
+}
+/* cyrillic */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("blob:https://dr3-app.vercel.app/7041dfec-d443-4258-bfaa-450e35c61378") format('woff2');
+  unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116;
+}
+/* greek-ext */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("blob:https://dr3-app.vercel.app/7607c319-ed3a-4859-a790-75646489381c") format('woff2');
+  unicode-range: U+1F00-1FFF;
+}
+/* greek */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("blob:https://dr3-app.vercel.app/e845f08d-67f2-4120-836a-268aa3ffd64f") format('woff2');
+  unicode-range: U+0370-0377, U+037A-037F, U+0384-038A, U+038C, U+038E-03A1, U+03A3-03FF;
+}
+/* vietnamese */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("blob:https://dr3-app.vercel.app/9fccc3a9-9cc4-4cee-982f-7a67e3e35717") format('woff2');
+  unicode-range: U+0102-0103, U+0110-0111, U+0128-0129, U+0168-0169, U+01A0-01A1, U+01AF-01B0, U+0300-0301, U+0303-0304, U+0308-0309, U+0323, U+0329, U+1EA0-1EF9, U+20AB;
+}
+/* latin-ext */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("blob:https://dr3-app.vercel.app/58f19f88-98bd-4056-a03c-bbe74a40dc23") format('woff2');
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+/* latin */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("blob:https://dr3-app.vercel.app/09f4e6b2-3154-4e27-a65c-b81f4eed5c10") format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+/* cyrillic-ext */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url("blob:https://dr3-app.vercel.app/fa97bf3e-a405-4f2d-b658-9fc15982c572") format('woff2');
+  unicode-range: U+0460-052F, U+1C80-1C8A, U+20B4, U+2DE0-2DFF, U+A640-A69F, U+FE2E-FE2F;
+}
+/* cyrillic */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url("blob:https://dr3-app.vercel.app/7041dfec-d443-4258-bfaa-450e35c61378") format('woff2');
+  unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116;
+}
+/* greek-ext */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url("blob:https://dr3-app.vercel.app/7607c319-ed3a-4859-a790-75646489381c") format('woff2');
+  unicode-range: U+1F00-1FFF;
+}
+/* greek */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url("blob:https://dr3-app.vercel.app/e845f08d-67f2-4120-836a-268aa3ffd64f") format('woff2');
+  unicode-range: U+0370-0377, U+037A-037F, U+0384-038A, U+038C, U+038E-03A1, U+03A3-03FF;
+}
+/* vietnamese */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url("blob:https://dr3-app.vercel.app/9fccc3a9-9cc4-4cee-982f-7a67e3e35717") format('woff2');
+  unicode-range: U+0102-0103, U+0110-0111, U+0128-0129, U+0168-0169, U+01A0-01A1, U+01AF-01B0, U+0300-0301, U+0303-0304, U+0308-0309, U+0323, U+0329, U+1EA0-1EF9, U+20AB;
+}
+/* latin-ext */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url("blob:https://dr3-app.vercel.app/58f19f88-98bd-4056-a03c-bbe74a40dc23") format('woff2');
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+/* latin */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url("blob:https://dr3-app.vercel.app/09f4e6b2-3154-4e27-a65c-b81f4eed5c10") format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+/* cyrillic-ext */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url("blob:https://dr3-app.vercel.app/fa97bf3e-a405-4f2d-b658-9fc15982c572") format('woff2');
+  unicode-range: U+0460-052F, U+1C80-1C8A, U+20B4, U+2DE0-2DFF, U+A640-A69F, U+FE2E-FE2F;
+}
+/* cyrillic */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url("blob:https://dr3-app.vercel.app/7041dfec-d443-4258-bfaa-450e35c61378") format('woff2');
+  unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116;
+}
+/* greek-ext */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url("blob:https://dr3-app.vercel.app/7607c319-ed3a-4859-a790-75646489381c") format('woff2');
+  unicode-range: U+1F00-1FFF;
+}
+/* greek */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url("blob:https://dr3-app.vercel.app/e845f08d-67f2-4120-836a-268aa3ffd64f") format('woff2');
+  unicode-range: U+0370-0377, U+037A-037F, U+0384-038A, U+038C, U+038E-03A1, U+03A3-03FF;
+}
+/* vietnamese */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url("blob:https://dr3-app.vercel.app/9fccc3a9-9cc4-4cee-982f-7a67e3e35717") format('woff2');
+  unicode-range: U+0102-0103, U+0110-0111, U+0128-0129, U+0168-0169, U+01A0-01A1, U+01AF-01B0, U+0300-0301, U+0303-0304, U+0308-0309, U+0323, U+0329, U+1EA0-1EF9, U+20AB;
+}
+/* latin-ext */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url("blob:https://dr3-app.vercel.app/58f19f88-98bd-4056-a03c-bbe74a40dc23") format('woff2');
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+/* latin */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url("blob:https://dr3-app.vercel.app/09f4e6b2-3154-4e27-a65c-b81f4eed5c10") format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+/* cyrillic-ext */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url("blob:https://dr3-app.vercel.app/fa97bf3e-a405-4f2d-b658-9fc15982c572") format('woff2');
+  unicode-range: U+0460-052F, U+1C80-1C8A, U+20B4, U+2DE0-2DFF, U+A640-A69F, U+FE2E-FE2F;
+}
+/* cyrillic */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url("blob:https://dr3-app.vercel.app/7041dfec-d443-4258-bfaa-450e35c61378") format('woff2');
+  unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116;
+}
+/* greek-ext */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url("blob:https://dr3-app.vercel.app/7607c319-ed3a-4859-a790-75646489381c") format('woff2');
+  unicode-range: U+1F00-1FFF;
+}
+/* greek */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url("blob:https://dr3-app.vercel.app/e845f08d-67f2-4120-836a-268aa3ffd64f") format('woff2');
+  unicode-range: U+0370-0377, U+037A-037F, U+0384-038A, U+038C, U+038E-03A1, U+03A3-03FF;
+}
+/* vietnamese */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url("blob:https://dr3-app.vercel.app/9fccc3a9-9cc4-4cee-982f-7a67e3e35717") format('woff2');
+  unicode-range: U+0102-0103, U+0110-0111, U+0128-0129, U+0168-0169, U+01A0-01A1, U+01AF-01B0, U+0300-0301, U+0303-0304, U+0308-0309, U+0323, U+0329, U+1EA0-1EF9, U+20AB;
+}
+/* latin-ext */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url("blob:https://dr3-app.vercel.app/58f19f88-98bd-4056-a03c-bbe74a40dc23") format('woff2');
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+/* latin */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url("blob:https://dr3-app.vercel.app/09f4e6b2-3154-4e27-a65c-b81f4eed5c10") format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+/* latin-ext */
+@font-face {
+  font-family: 'Sora';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("blob:https://dr3-app.vercel.app/7326ed8a-c614-48cd-a02a-4fa839b54e99") format('woff2');
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+/* latin */
+@font-face {
+  font-family: 'Sora';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("blob:https://dr3-app.vercel.app/335e685e-164c-4155-84cb-2c4db31de6cf") format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+/* latin-ext */
+@font-face {
+  font-family: 'Sora';
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url("blob:https://dr3-app.vercel.app/7326ed8a-c614-48cd-a02a-4fa839b54e99") format('woff2');
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+/* latin */
+@font-face {
+  font-family: 'Sora';
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url("blob:https://dr3-app.vercel.app/335e685e-164c-4155-84cb-2c4db31de6cf") format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+/* latin-ext */
+@font-face {
+  font-family: 'Sora';
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url("blob:https://dr3-app.vercel.app/7326ed8a-c614-48cd-a02a-4fa839b54e99") format('woff2');
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+/* latin */
+@font-face {
+  font-family: 'Sora';
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url("blob:https://dr3-app.vercel.app/335e685e-164c-4155-84cb-2c4db31de6cf") format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+/* latin-ext */
+@font-face {
+  font-family: 'Sora';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url("blob:https://dr3-app.vercel.app/7326ed8a-c614-48cd-a02a-4fa839b54e99") format('woff2');
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+/* latin */
+@font-face {
+  font-family: 'Sora';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url("blob:https://dr3-app.vercel.app/335e685e-164c-4155-84cb-2c4db31de6cf") format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+/* latin-ext */
+@font-face {
+  font-family: 'Sora';
+  font-style: normal;
+  font-weight: 800;
+  font-display: swap;
+  src: url("blob:https://dr3-app.vercel.app/7326ed8a-c614-48cd-a02a-4fa839b54e99") format('woff2');
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+/* latin */
+@font-face {
+  font-family: 'Sora';
+  font-style: normal;
+  font-weight: 800;
+  font-display: swap;
+  src: url("blob:https://dr3-app.vercel.app/335e685e-164c-4155-84cb-2c4db31de6cf") format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+</style><style data-dc-tpl="4">
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; padding: 0; }
+  body { background: #05070A; font-family: 'Inter', system-ui, sans-serif; }
+  ::-webkit-scrollbar { width: 0; height: 0; }
+  .scroll { scrollbar-width: none; }
+  @keyframes screenIn { from { opacity: 0; transform: translateY(10px) scale(0.995); } to { opacity: 1; transform: none; } }
+  @keyframes flamePulse { 0%,100% { transform: scale(1) rotate(0deg); } 50% { transform: scale(1.18) rotate(-3deg); } }
+  @keyframes badgePop { 0% { transform: scale(0.4) rotate(-20deg); opacity: 0; } 60% { transform: scale(1.12) rotate(6deg); opacity: 1; } 100% { transform: scale(1) rotate(0deg); } }
+  @keyframes confettiFall { 0% { transform: translateY(-20px) rotate(0deg); opacity: 1; } 100% { transform: translateY(260px) rotate(420deg); opacity: 0; } }
+  @keyframes recPulse { 0%,100% { box-shadow: 0 0 0 0 rgba(229,72,77,0.55); } 50% { box-shadow: 0 0 0 14px rgba(229,72,77,0); } }
+</style></head>
+<body>
+<div id="dc-root"><div class="sc-host" data-sc-name="Root"><div data-dc-tpl="5" style="min-height: 100vh; width: 100%; display: flex; align-items: center; justify-content: center; padding: 24px 0px; background: radial-gradient(1200px 700px at 50% -10%, rgb(42, 13, 31) 0%, rgb(5, 7, 10) 55%); font-family: Inter, system-ui, sans-serif;">
+  <div data-dc-tpl="6" style="position: relative; width: 393px; height: 852px; border-radius: 52px; background: rgb(14, 17, 22); box-shadow: rgb(20, 24, 31) 0px 0px 0px 12px, rgb(42, 47, 56) 0px 0px 0px 14px, rgba(0, 0, 0, 0.6) 0px 40px 90px; overflow: hidden;">
+
+    <div data-dc-tpl="7" style="position: absolute; top: 0px; left: 0px; right: 0px; height: 52px; z-index: 40; display: flex; align-items: flex-end; justify-content: space-between; padding: 0px 30px 8px; pointer-events: none; color: rgb(234, 240, 246); font-family: Sora, sans-serif;">
+      <span data-dc-tpl="8" style="font-size: 15px; font-weight: 600; letter-spacing: 0.3px;">9:41</span>
+      <div data-dc-tpl="9" style="display: flex; align-items: center; gap: 7px;">
+        <svg data-dc-tpl="10" width="18" height="12" viewBox="0 0 18 12" fill="none"><rect data-dc-tpl="11" x="0" y="7" width="3" height="5" rx="1" fill="#EAF0F6"></rect><rect data-dc-tpl="12" x="5" y="4" width="3" height="8" rx="1" fill="#EAF0F6"></rect><rect data-dc-tpl="13" x="10" y="1.5" width="3" height="10.5" rx="1" fill="#EAF0F6"></rect><rect data-dc-tpl="14" x="15" y="0" width="3" height="12" rx="1" fill="#EAF0F6" opacity="0.4"></rect></svg>
+        <svg data-dc-tpl="15" width="24" height="12" viewBox="0 0 24 12" fill="none"><rect data-dc-tpl="16" x="0.5" y="0.5" width="20" height="11" rx="3" stroke="#EAF0F6" opacity="0.5"></rect><rect data-dc-tpl="17" x="2" y="2" width="15" height="8" rx="1.5" fill="#2FBF71"></rect><rect data-dc-tpl="18" x="21.5" y="4" width="2" height="4" rx="1" fill="#EAF0F6" opacity="0.5"></rect></svg>
+      </div>
+    </div>
+
+    <div data-dc-tpl="19" style="position: absolute; inset: 0px;">
+
+      
+      
+        <div data-dc-tpl="21" class="scroll" style="position: absolute; inset: 0px; overflow-y: auto; padding: 60px 18px 118px; animation: 0.42s cubic-bezier(0.22, 1, 0.36, 1) 0s 1 normal none running screenIn;">
+          <div data-dc-tpl="22" style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 20px;">
+            <div data-dc-tpl="23" style="display: flex; align-items: center; gap: 12px;">
+              <div data-dc-tpl="24" style="width: 46px; height: 46px; border-radius: 50%; background: linear-gradient(135deg, rgb(255, 46, 147), rgb(200, 30, 110)); display: flex; align-items: center; justify-content: center; font-family: Sora, sans-serif; font-weight: 800; color: rgb(255, 255, 255); font-size: 19px; cursor: pointer; box-shadow: rgba(255, 46, 147, 0.3) 0px 6px 16px;">M</div>
+              <div data-dc-tpl="25">
+                <div data-dc-tpl="26" style="color: rgb(255, 119, 187); font-size: 12px; font-weight: 700; letter-spacing: 0.5px; text-transform: uppercase;">DR3 · #SoftballIQ</div>
+                <div data-dc-tpl="27" style="color: rgb(234, 240, 246); font-size: 19px; font-weight: 700; font-family: Sora, sans-serif; line-height: 1.1;">Maya · 12U</div>
+              </div>
+            </div>
+            <div data-dc-tpl="28" style="display: flex; align-items: center; gap: 10px;">
+              <button data-dc-tpl="29" data-sfx="toggle" style="width: 42px; height: 42px; border-radius: 14px; border: 1px solid rgb(38, 48, 65); background: rgb(22, 27, 34); display: flex; align-items: center; justify-content: center; cursor: pointer;"><span data-dc-tpl="30" style="font-size: 17px;"><span class="sc-interp">🔊</span></span></button>
+              <button data-dc-tpl="31" style="height: 42px; padding: 0px 14px; border-radius: 14px; border: 1px solid rgb(38, 48, 65); background: rgb(22, 27, 34); color: rgb(234, 240, 246); font-weight: 600; font-size: 13px; font-family: Sora, sans-serif; display: flex; align-items: center; gap: 6px; cursor: pointer;"><span data-dc-tpl="32" style="width: 8px; height: 8px; border-radius: 50%; background: rgb(255, 46, 147);"></span>Benchmark</button>
+            </div>
+          </div>
+
+          <div data-dc-tpl="33" style="display: flex; align-items: center; gap: 14px; background: linear-gradient(100deg, rgb(28, 7, 20), rgb(22, 27, 34) 60%); border: 1px solid rgb(58, 16, 36); border-radius: 20px; padding: 14px 16px; margin-bottom: 16px;">
+            <div data-dc-tpl="34" style="font-size: 34px; line-height: 1; animation: 2.4s ease-in-out 0s infinite normal none running flamePulse;">🔥</div>
+            <div data-dc-tpl="35" style="flex: 1 1 0%;">
+              <div data-dc-tpl="36" style="display: flex; align-items: baseline; gap: 6px;"><span data-dc-tpl="37" style="color: rgb(255, 46, 147); font-family: Sora, sans-serif; font-weight: 800; font-size: 26px; transform: scale(1); transition: transform 0.3s; display: inline-block;"><span class="sc-interp">12</span></span><span data-dc-tpl="38" style="color: rgb(234, 240, 246); font-weight: 700; font-size: 15px; font-family: Sora, sans-serif;">day streak</span></div>
+              <div data-dc-tpl="39" style="color: rgb(138, 151, 168); font-size: 12px;">Keep it lit — log today to grow it</div>
+            </div>
+            <div data-dc-tpl="40" style="display: flex; gap: 5px;"><span data-dc-tpl="42" style="width: 9px; height: 9px; border-radius: 50%; background: rgb(255, 46, 147);"></span><span data-dc-tpl="42" style="width: 9px; height: 9px; border-radius: 50%; background: rgb(255, 46, 147);"></span><span data-dc-tpl="42" style="width: 9px; height: 9px; border-radius: 50%; background: rgb(255, 46, 147);"></span><span data-dc-tpl="42" style="width: 9px; height: 9px; border-radius: 50%; background: rgb(255, 46, 147);"></span><span data-dc-tpl="42" style="width: 9px; height: 9px; border-radius: 50%; background: rgb(255, 46, 147);"></span><span data-dc-tpl="42" style="width: 9px; height: 9px; border-radius: 50%; background: rgb(255, 46, 147);"></span><span data-dc-tpl="42" style="width: 9px; height: 9px; border-radius: 50%; background: rgb(58, 16, 36);"></span></div>
+          </div>
+
+          <div data-dc-tpl="43" style="position: relative; border-radius: 24px; overflow: hidden; margin-bottom: 16px; background: linear-gradient(150deg, rgb(200, 30, 110) 0%, rgb(165, 26, 94) 55%, rgb(54, 10, 32) 100%); border: 1px solid rgb(200, 30, 110); box-shadow: rgba(200, 30, 110, 0.35) 0px 18px 40px;">
+            <div data-dc-tpl="44" style="position: absolute; right: -30px; top: -30px; width: 180px; height: 180px; border-radius: 50%; background: radial-gradient(circle, rgba(255, 46, 147, 0.22), transparent 70%);"></div>
+            <div data-dc-tpl="45" style="position: relative; padding: 20px;">
+              <div data-dc-tpl="46" style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px;">
+                <div data-dc-tpl="47" style="display: flex; align-items: center; gap: 8px; color: rgb(255, 207, 230); font-size: 12px; font-weight: 700; letter-spacing: 0.6px; text-transform: uppercase;"><span data-dc-tpl="48" style="width: 7px; height: 7px; border-radius: 50%; background: rgb(255, 46, 147); box-shadow: rgb(255, 46, 147) 0px 0px 8px;"></span>Today's Session</div>
+                <span data-dc-tpl="49" style="background: rgba(255, 255, 255, 0.12); color: rgb(255, 227, 241); font-size: 11px; font-weight: 700; padding: 4px 9px; border-radius: 20px;">Day 9 · 42</span>
+              </div>
+              <div data-dc-tpl="50" style="color: rgb(255, 255, 255); font-size: 24px; font-weight: 800; font-family: Sora, sans-serif; line-height: 1.1;">6-Week Velocity</div>
+              <div data-dc-tpl="51" style="color: rgb(255, 207, 230); font-size: 13px; margin-top: 4px; margin-bottom: 16px;">4 drills · warm-up · ~22 min · log a rep</div>
+              <div data-dc-tpl="52" style="display: flex; align-items: center; gap: 12px;">
+                <button data-dc-tpl="53" data-sfx="pop" style="flex: 1 1 0%; height: 52px; border-radius: 16px; border-width: medium; border-style: none; border-color: currentcolor; border-image: initial; background: rgb(255, 46, 147); color: rgb(43, 5, 24); font-family: Sora, sans-serif; font-weight: 800; font-size: 16px; cursor: pointer; box-shadow: rgba(255, 46, 147, 0.4) 0px 10px 24px; display: flex; align-items: center; justify-content: center; gap: 8px;">▶ Start Training</button>
+                <div data-dc-tpl="54" style="position: relative; width: 52px; height: 52px;">
+                  <svg data-dc-tpl="55" width="52" height="52" viewBox="0 0 52 52"><circle data-dc-tpl="56" cx="26" cy="26" r="22" fill="none" stroke="rgba(255,255,255,0.16)" stroke-width="5"></circle><circle data-dc-tpl="57" cx="26" cy="26" r="22" fill="none" stroke="#FF2E93" stroke-width="5" stroke-linecap="round" stroke-dasharray="138" stroke-dashoffset="75.9" transform="rotate(-90 26 26)"></circle></svg>
+                  <div data-dc-tpl="58" style="position: absolute; inset: 0px; display: flex; align-items: center; justify-content: center; color: rgb(255, 255, 255); font-family: Sora, sans-serif; font-weight: 800; font-size: 13px;"><span class="sc-interp">45</span>%</div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <button data-dc-tpl="59" data-sfx="pop" style="width: 100%; height: 54px; border-radius: 18px; border: 1.5px dashed rgb(58, 70, 88); background: rgb(18, 22, 29); color: rgb(234, 240, 246); font-family: Sora, sans-serif; font-weight: 700; font-size: 15px; display: flex; align-items: center; justify-content: center; gap: 10px; cursor: pointer; margin-bottom: 18px;"><span data-dc-tpl="60" style="width: 26px; height: 26px; border-radius: 9px; background: rgb(255, 46, 147); color: rgb(43, 5, 24); display: flex; align-items: center; justify-content: center; font-size: 18px; font-weight: 800;">＋</span>Quick Log a Session</button>
+
+          <div data-dc-tpl="61" style="display: flex; gap: 10px; margin-bottom: 20px;">
+            
+              <div data-dc-tpl="63" style="flex: 1 1 0%; background: rgb(22, 27, 34); border: 1px solid rgb(38, 48, 65); border-radius: 18px; padding: 13px 12px;">
+                <div data-dc-tpl="64" style="color: rgb(138, 151, 168); font-size: 11px; font-weight: 600;"><span class="sc-interp">Top speed</span></div>
+                <div data-dc-tpl="65" style="display: flex; align-items: baseline; gap: 3px; margin-top: 4px;"><span data-dc-tpl="66" style="color: rgb(234, 240, 246); font-family: Sora, sans-serif; font-weight: 800; font-size: 23px; letter-spacing: -0.5px;"><span class="sc-interp">48</span></span><span data-dc-tpl="67" style="color: rgb(138, 151, 168); font-size: 11px;"><span class="sc-interp">mph</span></span></div>
+                <div data-dc-tpl="68" style="color: rgb(47, 191, 113); font-size: 11px; font-weight: 700; margin-top: 3px;"><span class="sc-interp">▲ +2 this wk</span></div>
+              </div>
+            
+              <div data-dc-tpl="63" style="flex: 1 1 0%; background: rgb(22, 27, 34); border: 1px solid rgb(38, 48, 65); border-radius: 18px; padding: 13px 12px;">
+                <div data-dc-tpl="64" style="color: rgb(138, 151, 168); font-size: 11px; font-weight: 600;"><span class="sc-interp">CU gap</span></div>
+                <div data-dc-tpl="65" style="display: flex; align-items: baseline; gap: 3px; margin-top: 4px;"><span data-dc-tpl="66" style="color: rgb(234, 240, 246); font-family: Sora, sans-serif; font-weight: 800; font-size: 23px; letter-spacing: -0.5px;"><span class="sc-interp">9</span></span><span data-dc-tpl="67" style="color: rgb(138, 151, 168); font-size: 11px;"><span class="sc-interp">mph</span></span></div>
+                <div data-dc-tpl="68" style="color: rgb(47, 191, 113); font-size: 11px; font-weight: 700; margin-top: 3px;"><span class="sc-interp">▲ in range</span></div>
+              </div>
+            
+              <div data-dc-tpl="63" style="flex: 1 1 0%; background: rgb(22, 27, 34); border: 1px solid rgb(38, 48, 65); border-radius: 18px; padding: 13px 12px;">
+                <div data-dc-tpl="64" style="color: rgb(138, 151, 168); font-size: 11px; font-weight: 600;"><span class="sc-interp">Strike %</span></div>
+                <div data-dc-tpl="65" style="display: flex; align-items: baseline; gap: 3px; margin-top: 4px;"><span data-dc-tpl="66" style="color: rgb(234, 240, 246); font-family: Sora, sans-serif; font-weight: 800; font-size: 23px; letter-spacing: -0.5px;"><span class="sc-interp">61</span></span><span data-dc-tpl="67" style="color: rgb(138, 151, 168); font-size: 11px;"><span class="sc-interp">%</span></span></div>
+                <div data-dc-tpl="68" style="color: rgb(47, 191, 113); font-size: 11px; font-weight: 700; margin-top: 3px;"><span class="sc-interp">▲ +4</span></div>
+              </div>
+            
+          </div>
+
+          <div data-dc-tpl="69" style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px;"><span data-dc-tpl="70" style="color: rgb(234, 240, 246); font-family: Sora, sans-serif; font-weight: 700; font-size: 16px;">Continue learning</span><span data-dc-tpl="71" style="color: rgb(255, 46, 147); font-size: 13px; font-weight: 600; cursor: pointer;">Library →</span></div>
+          <div data-dc-tpl="72" style="display: flex; gap: 12px; background: rgb(22, 27, 34); border: 1px solid rgb(38, 48, 65); border-radius: 18px; padding: 10px; margin-bottom: 20px; cursor: pointer;">
+            <div data-dc-tpl="73" style="position: relative; width: 104px; height: 70px; border-radius: 12px; overflow: hidden; background: linear-gradient(135deg, rgb(30, 58, 95), rgb(200, 30, 110)); flex-shrink: 0;">
+              <div data-dc-tpl="74" style="position: absolute; inset: 0px; background: repeating-linear-gradient(115deg, transparent, transparent 13px, rgba(255, 255, 255, 0.05) 13px, rgba(255, 255, 255, 0.05) 14px);"></div>
+              <div data-dc-tpl="75" style="position: absolute; inset: 0px; display: flex; align-items: center; justify-content: center;"><span data-dc-tpl="76" style="width: 32px; height: 32px; border-radius: 50%; background: rgba(255, 255, 255, 0.9); color: rgb(200, 30, 110); display: flex; align-items: center; justify-content: center; font-size: 14px; padding-left: 2px;">▶</span></div>
+              <span data-dc-tpl="77" style="position: absolute; bottom: 5px; right: 5px; background: rgba(0, 0, 0, 0.7); color: rgb(255, 255, 255); font-size: 10px; padding: 2px 5px; border-radius: 5px;">6:12</span>
+            </div>
+            <div data-dc-tpl="78" style="flex: 1 1 0%; display: flex; flex-direction: column; justify-content: center;">
+              <div data-dc-tpl="79" style="display: flex; gap: 6px; margin-bottom: 5px;"><span data-dc-tpl="80" style="background: rgb(58, 16, 36); color: rgb(255, 46, 147); font-size: 10px; font-weight: 700; padding: 2px 7px; border-radius: 6px;">Fundamentals</span><span data-dc-tpl="81" style="background: rgb(27, 36, 50); color: rgb(138, 151, 168); font-size: 10px; font-weight: 700; padding: 2px 7px; border-radius: 6px;">Beginner</span></div>
+              <div data-dc-tpl="82" style="color: rgb(234, 240, 246); font-weight: 700; font-size: 14px; font-family: Sora, sans-serif; line-height: 1.2;">2 Beginner Pitching Drills</div>
+              <div data-dc-tpl="83" style="color: rgb(138, 151, 168); font-size: 12px; margin-top: 3px;">Coach D · arm path &amp; accuracy · 62% watched</div>
+            </div>
+          </div>
+
+          <div data-dc-tpl="84" style="background: rgb(22, 27, 34); border: 1px solid rgb(38, 48, 65); border-radius: 18px; padding: 16px;">
+            <div data-dc-tpl="85" style="display: flex; align-items: center; gap: 14px;">
+              <div data-dc-tpl="86" style="width: 52px; height: 52px; border-radius: 16px; background: linear-gradient(135deg, rgb(42, 47, 56), rgb(27, 31, 39)); display: flex; align-items: center; justify-content: center; font-size: 26px; filter: grayscale(0.4); opacity: 0.85;">⚡</div>
+              <div data-dc-tpl="87" style="flex: 1 1 0%;">
+                <div data-dc-tpl="88" style="color: rgb(234, 240, 246); font-weight: 700; font-size: 15px; font-family: Sora, sans-serif;">50 mph Club</div>
+                <div data-dc-tpl="89" style="color: rgb(138, 151, 168); font-size: 12px; margin-top: 2px;">2 mph to go — you're close!</div>
+                <div data-dc-tpl="90" style="height: 8px; border-radius: 6px; background: rgb(14, 18, 24); margin-top: 8px; overflow: hidden;"><div data-dc-tpl="91" style="height: 100%; width: 84%; border-radius: 6px; background: linear-gradient(90deg, rgb(255, 46, 147), rgb(255, 156, 203));"></div></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      
+
+      
+      
+
+      
+      
+
+      
+      
+
+      
+      
+
+      
+      
+
+      
+      
+
+      
+      
+
+      
+      
+
+    </div>
+
+    
+    <div data-dc-tpl="375" style="position: absolute; bottom: 0px; left: 0px; right: 0px; height: 88px; overflow: hidden; transition: height 0.3s; z-index: 30;">
+      <div data-dc-tpl="376" style="position: absolute; bottom: 0px; left: 0px; right: 0px; height: 88px; background: rgba(14, 17, 22, 0.92); backdrop-filter: blur(18px); border-top: 1px solid rgb(28, 35, 46); display: flex; padding: 8px 6px 22px;">
+        <button data-dc-tpl="378" style="flex: 1 1 0%; background: none; border-width: medium; border-style: none; border-color: currentcolor; border-image: initial; cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 4px; padding-top: 6px;"><div data-dc-tpl="379" style="width: 26px; height: 26px; color: rgb(255, 46, 147); transition: color 0.2s;"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-8 9 8"></path><path d="M5 10v10h5v-6h4v6h5V10"></path></svg></div><span data-dc-tpl="380" style="color: rgb(255, 46, 147); font-size: 10px; font-weight: 700; font-family: Sora, sans-serif; transition: color 0.2s;"><span class="sc-interp">Home</span></span></button><button data-dc-tpl="378" style="flex: 1 1 0%; background: none; border-width: medium; border-style: none; border-color: currentcolor; border-image: initial; cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 4px; padding-top: 6px;"><div data-dc-tpl="379" style="width: 26px; height: 26px; color: rgb(138, 151, 168); transition: color 0.2s;"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 6.5l11 11"></path><path d="M3.2 9.8L1.8 8.4l2-2 1.4 1.4"></path><path d="M14.2 17.8l1.4 1.4 2-2-1.4-1.4"></path><path d="M18 6l0.01 0"></path><path d="M6 18l0.01 0"></path></svg></div><span data-dc-tpl="380" style="color: rgb(138, 151, 168); font-size: 10px; font-weight: 500; font-family: Sora, sans-serif; transition: color 0.2s;"><span class="sc-interp">Train</span></span></button><button data-dc-tpl="378" style="flex: 1 1 0%; background: none; border-width: medium; border-style: none; border-color: currentcolor; border-image: initial; cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 4px; padding-top: 6px;"><div data-dc-tpl="379" style="width: 26px; height: 26px; color: rgb(138, 151, 168); transition: color 0.2s;"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4h5v16H4z"></path><path d="M9.5 5l4-1 3.8 15-4 1z"></path></svg></div><span data-dc-tpl="380" style="color: rgb(138, 151, 168); font-size: 10px; font-weight: 500; font-family: Sora, sans-serif; transition: color 0.2s;"><span class="sc-interp">Library</span></span></button><button data-dc-tpl="378" style="flex: 1 1 0%; background: none; border-width: medium; border-style: none; border-color: currentcolor; border-image: initial; cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 4px; padding-top: 6px;"><div data-dc-tpl="379" style="width: 26px; height: 26px; color: rgb(138, 151, 168); transition: color 0.2s;"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5h18v14H3z"></path><path d="M7 5v14"></path><path d="M17 5v14"></path><path d="M3 9h4"></path><path d="M3 15h4"></path><path d="M17 9h4"></path><path d="M17 15h4"></path></svg></div><span data-dc-tpl="380" style="color: rgb(138, 151, 168); font-size: 10px; font-weight: 500; font-family: Sora, sans-serif; transition: color 0.2s;"><span class="sc-interp">Film</span></span></button><button data-dc-tpl="378" style="flex: 1 1 0%; background: none; border-width: medium; border-style: none; border-color: currentcolor; border-image: initial; cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 4px; padding-top: 6px;"><div data-dc-tpl="379" style="width: 26px; height: 26px; color: rgb(138, 151, 168); transition: color 0.2s;"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V4"></path><path d="M4 20h16"></path><path d="M8 16l3-4 3 2 4-6"></path></svg></div><span data-dc-tpl="380" style="color: rgb(138, 151, 168); font-size: 10px; font-weight: 500; font-family: Sora, sans-serif; transition: color 0.2s;"><span class="sc-interp">Progress</span></span></button>
+      </div>
+    </div>
+
+    
+    <div data-dc-tpl="381" style="position: absolute; inset: 0px; z-index: 50; background: rgba(0, 0, 0, 0.55); opacity: 0; pointer-events: none; transition: opacity 0.32s;"></div>
+
+    <div data-dc-tpl="382" style="position: absolute; left: 0px; right: 0px; bottom: 0px; z-index: 60; background: rgb(18, 22, 29); border-radius: 28px 28px 0px 0px; border-top: 1px solid rgb(38, 48, 65); padding: 10px 20px 30px; transform: translateY(110%); transition: transform 0.42s cubic-bezier(0.22, 1, 0.36, 1); box-shadow: rgba(0, 0, 0, 0.5) 0px -20px 60px;">
+      <div data-dc-tpl="383" style="width: 40px; height: 5px; border-radius: 3px; background: rgb(58, 70, 88); margin: 6px auto 16px;"></div>
+      <div data-dc-tpl="384" style="color: rgb(234, 240, 246); font-family: Sora, sans-serif; font-weight: 800; font-size: 21px; margin-bottom: 16px;">Log a session</div>
+      <div data-dc-tpl="385" style="color: rgb(138, 151, 168); font-size: 12px; font-weight: 700; text-transform: uppercase; margin-bottom: 8px;">Pitch type</div>
+      <div data-dc-tpl="386" style="display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 18px;"><button data-dc-tpl="388" style="padding: 9px 15px; border-radius: 12px; border: 1.5px solid rgb(255, 46, 147); background: rgb(58, 15, 36); color: rgb(255, 46, 147); font-family: Sora, sans-serif; font-weight: 700; font-size: 13px; cursor: pointer; transition: 0.2s;"><span class="sc-interp">Fastball</span></button><button data-dc-tpl="388" style="padding: 9px 15px; border-radius: 12px; border: 1.5px solid rgb(38, 48, 65); background: rgb(14, 18, 24); color: rgb(234, 240, 246); font-family: Sora, sans-serif; font-weight: 700; font-size: 13px; cursor: pointer; transition: 0.2s;"><span class="sc-interp">Changeup</span></button><button data-dc-tpl="388" style="padding: 9px 15px; border-radius: 12px; border: 1.5px solid rgb(38, 48, 65); background: rgb(14, 18, 24); color: rgb(234, 240, 246); font-family: Sora, sans-serif; font-weight: 700; font-size: 13px; cursor: pointer; transition: 0.2s;"><span class="sc-interp">Drop</span></button><button data-dc-tpl="388" style="padding: 9px 15px; border-radius: 12px; border: 1.5px solid rgb(38, 48, 65); background: rgb(14, 18, 24); color: rgb(234, 240, 246); font-family: Sora, sans-serif; font-weight: 700; font-size: 13px; cursor: pointer; transition: 0.2s;"><span class="sc-interp">Curve</span></button></div>
+      <div data-dc-tpl="389" style="background: rgb(14, 18, 24); border: 1px solid rgb(38, 48, 65); border-radius: 16px; padding: 14px; text-align: center; margin-bottom: 14px;">
+        <div data-dc-tpl="390" style="color: rgb(138, 151, 168); font-size: 11px; font-weight: 700; text-transform: uppercase; margin-bottom: 8px;">Top speed</div>
+        <div data-dc-tpl="391" style="display: flex; align-items: center; justify-content: center; gap: 14px;"><button data-dc-tpl="392" style="width: 44px; height: 44px; border-radius: 13px; border: 1px solid rgb(38, 48, 65); background: rgb(22, 27, 34); color: rgb(234, 240, 246); font-size: 22px; cursor: pointer;">−</button><div data-dc-tpl="393" style="color: rgb(234, 240, 246); font-family: Sora, sans-serif; font-weight: 800; font-size: 34px; min-width: 70px;"><span class="sc-interp">47</span></div><button data-dc-tpl="394" style="width: 44px; height: 44px; border-radius: 13px; border-width: medium; border-style: none; border-color: currentcolor; border-image: initial; background: rgb(255, 46, 147); color: rgb(43, 5, 24); font-size: 22px; cursor: pointer;">＋</button></div>
+        <div data-dc-tpl="395" style="color: rgb(138, 151, 168); font-size: 11px; margin-top: 6px;">mph</div>
+      </div>
+      <div data-dc-tpl="396" style="display: flex; gap: 12px; margin-bottom: 22px;"><div data-dc-tpl="397" style="flex: 1 1 0%; background: rgb(14, 18, 24); border: 1px solid rgb(38, 48, 65); border-radius: 16px; padding: 13px;"><div data-dc-tpl="398" style="color: rgb(138, 151, 168); font-size: 11px; font-weight: 700; text-transform: uppercase; margin-bottom: 6px;">Strike %</div><div data-dc-tpl="399" style="color: rgb(234, 240, 246); font-family: Sora, sans-serif; font-weight: 800; font-size: 22px;">62%</div></div><div data-dc-tpl="400" style="flex: 1 1 0%; background: rgb(14, 18, 24); border: 1px solid rgb(38, 48, 65); border-radius: 16px; padding: 13px;"><div data-dc-tpl="401" style="color: rgb(138, 151, 168); font-size: 11px; font-weight: 700; text-transform: uppercase; margin-bottom: 6px;">Reps</div><div data-dc-tpl="402" style="color: rgb(234, 240, 246); font-family: Sora, sans-serif; font-weight: 800; font-size: 22px;">28</div></div></div>
+      <button data-dc-tpl="403" data-sfx="success" style="width: 100%; height: 54px; border-radius: 16px; border-width: medium; border-style: none; border-color: currentcolor; border-image: initial; background: rgb(255, 46, 147); color: rgb(43, 5, 24); font-family: Sora, sans-serif; font-weight: 800; font-size: 16px; cursor: pointer; box-shadow: rgba(255, 46, 147, 0.35) 0px 10px 24px;">Save &amp; extend streak 🔥</button>
+    </div>
+
+    <div data-dc-tpl="404" style="position: absolute; left: 0px; right: 0px; bottom: 0px; z-index: 60; background: rgb(18, 22, 29); border-radius: 28px 28px 0px 0px; border-top: 1px solid rgb(38, 48, 65); padding: 10px 20px 30px; transform: translateY(110%); transition: transform 0.42s cubic-bezier(0.22, 1, 0.36, 1); box-shadow: rgba(0, 0, 0, 0.5) 0px -20px 60px;">
+      <div data-dc-tpl="405" style="width: 40px; height: 5px; border-radius: 3px; background: rgb(58, 70, 88); margin: 6px auto 16px;"></div>
+      <div data-dc-tpl="406" style="color: rgb(234, 240, 246); font-family: Sora, sans-serif; font-weight: 800; font-size: 21px;">Am I throwing hard enough?</div>
+      <div data-dc-tpl="407" style="color: rgb(138, 151, 168); font-size: 13px; margin: 4px 0px 18px;">Free tool · see the typical range for your age.</div>
+      <div data-dc-tpl="408" style="display: flex; gap: 12px; margin-bottom: 18px;"><div data-dc-tpl="409" style="flex: 1 1 0%; background: rgb(14, 18, 24); border: 1px solid rgb(38, 48, 65); border-radius: 14px; padding: 12px; text-align: center;"><div data-dc-tpl="410" style="color: rgb(138, 151, 168); font-size: 11px;">Age</div><div data-dc-tpl="411" style="color: rgb(234, 240, 246); font-family: Sora, sans-serif; font-weight: 800; font-size: 26px;">12</div></div><div data-dc-tpl="412" style="flex: 1 1 0%; background: rgb(14, 18, 24); border: 1px solid rgb(38, 48, 65); border-radius: 14px; padding: 12px; text-align: center;"><div data-dc-tpl="413" style="color: rgb(138, 151, 168); font-size: 11px;">Your speed</div><div data-dc-tpl="414" style="color: rgb(234, 240, 246); font-family: Sora, sans-serif; font-weight: 800; font-size: 26px;">48</div></div></div>
+      <div data-dc-tpl="415" style="position: relative; height: 14px; border-radius: 8px; margin: 6px 0px 8px; background: linear-gradient(90deg, rgb(30, 58, 95), rgb(200, 30, 110), rgb(47, 191, 113), rgb(255, 46, 147));"><div data-dc-tpl="416" style="position: absolute; left: 74%; top: -7px; width: 4px; height: 28px; border-radius: 3px; background: rgb(255, 255, 255); box-shadow: rgba(255, 255, 255, 0.2) 0px 0px 0px 3px;"></div></div>
+      <div data-dc-tpl="417" style="color: rgb(47, 191, 113); font-size: 13px; font-weight: 700; margin: 12px 0px 4px;">You're in the upper range for 12U 💪</div>
+      <div data-dc-tpl="418" style="color: rgb(138, 151, 168); font-size: 12px; line-height: 1.5; margin-bottom: 16px;">Typical 12U fastball: 40–50 mph. This is a range, not a target — keep building.</div>
+      <div data-dc-tpl="419" style="display: flex; align-items: center; gap: 10px; background: rgb(14, 18, 24); border: 1px solid rgb(38, 48, 65); border-radius: 14px; padding: 0px 14px; height: 50px; margin-bottom: 12px;"><span data-dc-tpl="420" style="color: rgb(92, 104, 122); font-size: 14px;">✉️ your@email.com</span></div>
+      <button data-dc-tpl="421" data-sfx="success" style="width: 100%; height: 52px; border-radius: 16px; border-width: medium; border-style: none; border-color: currentcolor; border-image: initial; background: rgb(200, 30, 110); color: rgb(255, 255, 255); font-family: Sora, sans-serif; font-weight: 800; font-size: 15px; cursor: pointer;">Get my free 7-day changeup challenge</button>
+    </div>
+
+    <div data-dc-tpl="422" style="position: absolute; left: 0px; right: 0px; bottom: 0px; z-index: 60; background: linear-gradient(rgb(18, 22, 29), rgb(13, 26, 19)); border-radius: 28px 28px 0px 0px; border-top: 1px solid rgb(200, 30, 110); padding: 10px 20px 30px; transform: translateY(110%); transition: transform 0.42s cubic-bezier(0.22, 1, 0.36, 1); box-shadow: rgba(0, 0, 0, 0.5) 0px -20px 60px;">
+      <div data-dc-tpl="423" style="width: 40px; height: 5px; border-radius: 3px; background: rgb(58, 70, 88); margin: 6px auto 14px;"></div>
+      <div data-dc-tpl="424" style="text-align: center; margin-bottom: 16px;"><span data-dc-tpl="425" style="font-size: 34px;">⭐</span><div data-dc-tpl="426" style="color: rgb(234, 240, 246); font-family: Sora, sans-serif; font-weight: 800; font-size: 23px; margin-top: 6px;">FastpitchU Pro</div><div data-dc-tpl="427" style="color: rgb(138, 151, 168); font-size: 13px;">Built by Coach D — D1 pitcher, 1,000+ pitchers coached.</div></div>
+      <div data-dc-tpl="428" style="margin-bottom: 18px;"><div data-dc-tpl="430" style="display: flex; align-items: center; gap: 10px; padding: 7px 0px;"><span data-dc-tpl="431" style="width: 22px; height: 22px; border-radius: 50%; background: rgb(15, 42, 28); color: rgb(47, 191, 113); display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 800;">✓</span><span data-dc-tpl="432" style="color: rgb(234, 240, 246); font-size: 14px;"><span class="sc-interp">Prodigy &amp; Next Level Pitching Academies</span></span></div><div data-dc-tpl="430" style="display: flex; align-items: center; gap: 10px; padding: 7px 0px;"><span data-dc-tpl="431" style="width: 22px; height: 22px; border-radius: 50%; background: rgb(15, 42, 28); color: rgb(47, 191, 113); display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 800;">✓</span><span data-dc-tpl="432" style="color: rgb(234, 240, 246); font-size: 14px;"><span class="sc-interp">Every DR3 program — Velocity, Change Up, Bullpen</span></span></div><div data-dc-tpl="430" style="display: flex; align-items: center; gap: 10px; padding: 7px 0px;"><span data-dc-tpl="431" style="width: 22px; height: 22px; border-radius: 50%; background: rgb(15, 42, 28); color: rgb(47, 191, 113); display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 800;">✓</span><span data-dc-tpl="432" style="color: rgb(234, 240, 246); font-size: 14px;"><span class="sc-interp">Unlimited video evaluations &amp; film room</span></span></div><div data-dc-tpl="430" style="display: flex; align-items: center; gap: 10px; padding: 7px 0px;"><span data-dc-tpl="431" style="width: 22px; height: 22px; border-radius: 50%; background: rgb(15, 42, 28); color: rgb(47, 191, 113); display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 800;">✓</span><span data-dc-tpl="432" style="color: rgb(234, 240, 246); font-size: 14px;"><span class="sc-interp">Diamond Strong mental training + Fuel to Fire</span></span></div></div>
+      <div data-dc-tpl="433" style="display: flex; gap: 10px; margin-bottom: 16px;">
+        <button data-dc-tpl="434" style="flex: 1 1 0%; position: relative; border-radius: 16px; border: 1.5px solid rgb(255, 46, 147); background: rgb(58, 15, 36); padding: 14px; cursor: pointer; text-align: left;"><div data-dc-tpl="435" style="position: absolute; top: -10px; right: 10px; background: rgb(255, 46, 147); color: rgb(43, 5, 24); font-size: 10px; font-weight: 800; padding: 2px 8px; border-radius: 20px;">SAVE 36%</div><div data-dc-tpl="436" style="color: rgb(234, 240, 246); font-family: Sora, sans-serif; font-weight: 800; font-size: 18px;">$99<span data-dc-tpl="437" style="font-size: 12px; color: rgb(138, 151, 168); font-weight: 600;">/yr</span></div><div data-dc-tpl="438" style="color: rgb(138, 151, 168); font-size: 11px;">$8.25/mo billed yearly</div></button>
+        <button data-dc-tpl="439" style="flex: 1 1 0%; border-radius: 16px; border: 1.5px solid rgb(38, 48, 65); background: rgb(14, 18, 24); padding: 14px; cursor: pointer; text-align: left;"><div data-dc-tpl="440" style="color: rgb(234, 240, 246); font-family: Sora, sans-serif; font-weight: 800; font-size: 18px;">$12.99<span data-dc-tpl="441" style="font-size: 12px; color: rgb(138, 151, 168); font-weight: 600;">/mo</span></div><div data-dc-tpl="442" style="color: rgb(138, 151, 168); font-size: 11px;">Billed monthly</div></button>
+      </div>
+      <button data-dc-tpl="443" data-sfx="success" style="width: 100%; height: 54px; border-radius: 16px; border-width: medium; border-style: none; border-color: currentcolor; border-image: initial; background: rgb(255, 46, 147); color: rgb(43, 5, 24); font-family: Sora, sans-serif; font-weight: 800; font-size: 16px; cursor: pointer; box-shadow: rgba(255, 46, 147, 0.35) 0px 10px 24px;">Start 7-day free trial</button>
+      <div data-dc-tpl="444" style="text-align: center; color: rgb(92, 104, 122); font-size: 11px; margin-top: 10px;">Family plan available · up to 4 players</div>
+    </div>
+
+    
+    <div data-dc-tpl="445" style="position: absolute; inset: 0px; z-index: 70; display: flex; align-items: center; justify-content: center; padding: 30px; opacity: 0; pointer-events: none; transition: opacity 0.3s; background: rgba(0, 0, 0, 0.6);">
+      <div data-dc-tpl="446" style="background: linear-gradient(160deg, rgb(26, 36, 54), rgb(13, 17, 25)); border: 1px solid rgb(255, 46, 147); border-radius: 26px; padding: 30px 24px; text-align: center; position: relative; overflow: hidden; transform: scale(0.4); transition: transform 0.35s cubic-bezier(0.22, 1.4, 0.36, 1);">
+        
+        <div data-dc-tpl="449" style="font-size: 64px; animation: 0.6s cubic-bezier(0.22, 1.4, 0.36, 1) 0s 1 normal none running badgePop;">🔥</div>
+        <div data-dc-tpl="450" style="color: rgb(255, 46, 147); font-family: Sora, sans-serif; font-weight: 700; font-size: 12px; letter-spacing: 1px; text-transform: uppercase; margin-top: 10px;">Badge unlocked</div>
+        <div data-dc-tpl="451" style="color: rgb(234, 240, 246); font-family: Sora, sans-serif; font-weight: 800; font-size: 22px; margin-top: 4px;"><span class="sc-interp">12</span>-Day Streak!</div>
+        <div data-dc-tpl="452" style="color: rgb(138, 151, 168); font-size: 13px; margin-top: 6px;">Session logged. Chart updated. Keep the fire going 🥎</div>
+        <button data-dc-tpl="453" data-sfx="pop" style="width: 100%; height: 50px; border-radius: 15px; border-width: medium; border-style: none; border-color: currentcolor; border-image: initial; background: rgb(255, 46, 147); color: rgb(43, 5, 24); font-family: Sora, sans-serif; font-weight: 800; font-size: 15px; cursor: pointer; margin-top: 20px;">Nice! Continue</button>
+      </div>
+    </div>
+
+    
+    <div data-dc-tpl="454" style="position: absolute; bottom: 110px; left: 50%; z-index: 65; background: rgb(200, 30, 110); color: rgb(255, 255, 255); font-family: Sora, sans-serif; font-weight: 700; font-size: 13px; padding: 11px 18px; border-radius: 14px; box-shadow: rgba(0, 0, 0, 0.4) 0px 10px 30px; opacity: 0; transform: translate(-50%, 12px); transition: 0.3s; pointer-events: none; white-space: nowrap;"><span class="sc-interp">Progress updated 📈</span></div>
+
+  </div></div></div></div>
+<script type="text/x-dc" data-dc-script="" data-props="{&quot;$preview&quot;:{&quot;width&quot;:441,&quot;height&quot;:900}}">
+class Component extends DCLogic {
+  state = {
+    screen: 'home',
+    trainTab: 'plan',
+    openDay: 'wed',
+    checked: { mon1:true, mon2:true, mon3:true, tue1:true, tue2:true, wed1:false, wed2:false, wed3:false, wed4:false, thu1:false, thu2:false },
+    libFilter: 'All',
+    soundOn: true,
+    streak: 12,
+    streakBump: false,
+    sheet: null,
+    logSpeed: 47, logPitch: 'Fastball',
+    speedData: [42,43,44,45,45,47,48],
+    learn: { changeup: 'learning' },
+    badgeModal: false, badgeScale: 0.4, confetti: [],
+    scrub: 32, playSpeed: 0.5, compare: false, tool: false,
+    planCycle: 'annual',
+    toastVisible: false, toastMsg: 'Progress updated 📈',
+    obStep: 0, obGoals: [], obLevel: '12U', obSpeed: 45, obHand: 'R',
+  };
+
+  componentDidMount() {
+    this._onDocClick = (e) => {
+      const t = e.target && e.target.closest && e.target.closest('button, [data-sfx], [role=button]');
+      if (!t) return;
+      const kind = (t.getAttribute && t.getAttribute('data-sfx')) || 'tap';
+      this.sfx(kind);
+    };
+    document.addEventListener('click', this._onDocClick, true);
+  }
+  componentWillUnmount() {
+    document.removeEventListener('click', this._onDocClick, true);
+    if (this._ac) { try { this._ac.close(); } catch(e){} }
+  }
+
+  sfx(kind) {
+    if (!this.state.soundOn) return;
+    try {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      if (!this._ac) this._ac = new AC();
+      const ac = this._ac;
+      if (ac.state === 'suspended') ac.resume();
+      const now = ac.currentTime;
+      const beep = (freq, start, dur, type, gain) => {
+        const o = ac.createOscillator(), g = ac.createGain();
+        o.type = type || 'sine'; o.frequency.value = freq;
+        g.gain.setValueAtTime(0.0001, now + start);
+        g.gain.linearRampToValueAtTime(gain || 0.05, now + start + 0.008);
+        g.gain.exponentialRampToValueAtTime(0.0001, now + start + dur);
+        o.connect(g); g.connect(ac.destination);
+        o.start(now + start); o.stop(now + start + dur + 0.03);
+      };
+      if (kind === 'success') { [523,659,784,1046].forEach((f,i) => beep(f, i*0.075, 0.2, 'triangle', 0.05)); }
+      else if (kind === 'pop') { beep(720,0,0.06,'sine',0.055); beep(1080,0.05,0.07,'sine',0.045); }
+      else if (kind === 'toggle') { beep(500,0,0.05,'square',0.03); beep(760,0.045,0.06,'square',0.03); }
+      else { beep(640,0,0.045,'triangle',0.04); }
+    } catch (e) {}
+  }
+
+  showToast(msg) {
+    this.setState({ toastMsg: msg, toastVisible: true });
+    clearTimeout(this._toastT);
+    this._toastT = setTimeout(() => this.setState({ toastVisible: false }), 1900);
+  }
+
+  nav(screen) { this.setState({ screen }); }
+  openSheet(s) { this.setState({ sheet: s }); }
+  closeSheet() { this.setState({ sheet: null }); }
+
+  saveLog() {
+    const newSpeed = this.state.logSpeed;
+    const data = this.state.speedData.slice(1).concat([newSpeed]);
+    this.setState(s => ({ sheet: null, streak: s.streak + 1, streakBump: true, speedData: data, checked: { ...s.checked, wed1: true, wed2: true } }));
+    setTimeout(() => this.setState({ streakBump: false }), 400);
+    setTimeout(() => { this.setState({ badgeModal: true, badgeScale: 1, confetti: this.makeConfetti() }); this.sfx('success'); }, 360);
+  }
+  closeBadge() { this.setState({ badgeModal: false, badgeScale: 0.4, confetti: [] }); this.showToast('Progress updated 📈'); }
+  makeConfetti() {
+    const colors = ['#FF2E93','#2FBF71','#1E3A5F','#FF9CCB','#C81E6E'];
+    return Array.from({ length: 16 }, (_, i) => ({ left: (5 + Math.random()*90).toFixed(0)+'%', color: colors[i%colors.length], dur: (0.9+Math.random()*0.8).toFixed(2)+'s', delay: (Math.random()*0.3).toFixed(2)+'s' }));
+  }
+
+  toggleDrill(id) { this.setState(s => ({ checked: { ...s.checked, [id]: !s.checked[id] } })); this.showToast('Drill logged ✓'); }
+  toggleDay(key) { this.setState(s => ({ openDay: s.openDay === key ? null : key })); }
+  setLearn(v) { this.setState(s => ({ learn: { ...s.learn, changeup: v } })); this.showToast(v === 'mastered' ? 'Marked as mastered 🏅' : 'Marked as learning 📚'); }
+
+  obNext() {
+    const step = this.state.obStep;
+    if (step >= 4) { this.setState({ screen: 'home', obStep: 0 }); this.showToast("You're all set, Maya! 🥎"); }
+    else this.setState({ obStep: step + 1 });
+  }
+  toggleGoal(g) { this.setState(s => ({ obGoals: s.obGoals.includes(g) ? s.obGoals.filter(x => x !== g) : s.obGoals.concat([g]) })); }
+
+  buildLine(data, w, h, pad, lo, hi) {
+    const n = data.length;
+    const x = i => (i/(n-1))*(w-pad*2)+pad;
+    const y = v => h-pad-((v-lo)/(hi-lo))*(h-pad*2);
+    const pts = data.map((v,i) => ({ x:+x(i).toFixed(1), y:+y(v).toFixed(1) }));
+    const path = pts.map((p,i) => (i?'L':'M')+p.x+' '+p.y).join(' ');
+    const area = path + ' L'+pts[n-1].x+' '+(h-pad)+' L'+pts[0].x+' '+(h-pad)+' Z';
+    return { pts, path, area };
+  }
+
+  renderVals() {
+    const s = this.state;
+    const A = '#FF2E93', MUT = '#8A97A8', TXT = '#EAF0F6';
+    const screen = s.screen;
+    const R = React.createElement;
+
+    const mkIcon = (paths, active) => R('svg', { width:26, height:26, viewBox:'0 0 24 24', fill:'none', stroke:'currentColor', strokeWidth: active?2.4:2, strokeLinecap:'round', strokeLinejoin:'round' }, paths.map((d,i) => R('path', { key:i, d })));
+    const tabDefs = [
+      { key:'home', label:'Home', paths:['M3 11l9-8 9 8','M5 10v10h5v-6h4v6h5V10'] },
+      { key:'train', label:'Train', paths:['M6.5 6.5l11 11','M3.2 9.8L1.8 8.4l2-2 1.4 1.4','M14.2 17.8l1.4 1.4 2-2-1.4-1.4','M18 6l0.01 0','M6 18l0.01 0'] },
+      { key:'library', label:'Library', paths:['M4 4h5v16H4z','M9.5 5l4-1 3.8 15-4 1z'] },
+      { key:'film', label:'Film', paths:['M3 5h18v14H3z','M7 5v14','M17 5v14','M3 9h4','M3 15h4','M17 9h4','M17 15h4'] },
+      { key:'progress', label:'Progress', paths:['M4 20V4','M4 20h16','M8 16l3-4 3 2 4-6'] },
+    ];
+    const navMap = { videoDetail:'library', analysis:'film', settings:'home', onboarding:null };
+    const activeTab = navMap.hasOwnProperty(screen) ? navMap[screen] : screen;
+    const tabs = tabDefs.map(t => { const on = activeTab === t.key; return { label:t.label, color: on?A:MUT, weight: on?700:500, icon: mkIcon(t.paths, on), onClick: () => this.nav(t.key) }; });
+    const navHidden = ['onboarding','videoDetail','analysis'].includes(screen);
+
+    // sheets
+    const sheet = s.sheet;
+    const logY = sheet==='log' ? '0%' : '110%';
+    const benchY = sheet==='benchmark' ? '0%' : '110%';
+    const payY = sheet==='paywall' ? '0%' : '110%';
+
+    // home
+    const top = Math.max(...s.speedData);
+    const homeStats = [
+      { label:'Top speed', value: top, unit:'mph', trend:'▲ +2 this wk' },
+      { label:'CU gap', value: 9, unit:'mph', trend:'▲ in range' },
+      { label:'Strike %', value: 61, unit:'%', trend:'▲ +4' },
+    ];
+    const streakDots = [0,1,2,3,4,5,6].map(i => ({ color: i<6 ? A : '#3a1024' }));
+
+    // train tabs
+    const ttab = (key,label) => { const on = s.trainTab===key; return { label, bg: on?A:'transparent', color: on?'#2B0518':MUT, onSelect: () => this.setState({ trainTab:key }) }; };
+    const trainTabs = [ttab('plan','My Plan'), ttab('all','All Plans'), ttab('drills','Daily Drills')];
+
+    const dayData = [
+      { key:'mon', label:'MON', date:'9', title:'Long toss + wrist snaps', drills:[{id:'mon1',name:'Arm-care warm-up',dur:'6 min'},{id:'mon2',name:'Wrist snaps ×50',dur:'5 min'},{id:'mon3',name:'Long toss',dur:'12 min'}] },
+      { key:'tue', label:'TUE', date:'10', title:'Spin builders', drills:[{id:'tue1',name:'12-6 spin snaps ×60',dur:'6 min'},{id:'tue2',name:'Towel drill',dur:'8 min'}] },
+      { key:'wed', label:'WED', date:'11', title:'Velocity — hip drive', today:true, drills:[{id:'wed1',name:'Dynamic warm-up',dur:'6 min'},{id:'wed2',name:'Power-line drive-outs',dur:'10 min'},{id:'wed3',name:'Full windmill ×20',dur:'8 min'},{id:'wed4',name:'Log top speed',dur:'2 min'}] },
+      { key:'thu', label:'THU', date:'12', title:'Recovery + mobility', drills:[{id:'thu1',name:'Band series',dur:'8 min'},{id:'thu2',name:'Mobility flow',dur:'10 min'}] },
+    ];
+    let totalDrills = 0, doneDrills = 0;
+    dayData.forEach(d => d.drills.forEach(x => { totalDrills++; if (s.checked[x.id]) doneDrills++; }));
+    const planPct = Math.round((doneDrills/totalDrills)*100);
+    const weekDays = dayData.map(d => {
+      const open = s.openDay===d.key;
+      const total = d.drills.length, done = d.drills.filter(x => s.checked[x.id]).length;
+      const drills = d.drills.map(x => { const ck = !!s.checked[x.id]; return { name:x.name, dur:x.dur, check: ck?'✓':'', boxBorder: ck?'#2FBF71':'#3a4658', boxBg: ck?'#2FBF71':'transparent', textColor: ck?MUT:TXT, strike: ck?'line-through':'none', onToggle: () => this.toggleDrill(x.id) }; });
+      const sub = d.today ? ('Today · '+done+'/'+total+' done') : (done===total ? 'Completed ✓' : done+'/'+total+' done');
+      return { label:d.label, date:d.date, title:d.title, sub, border: d.today?'#C81E6E':'#263041', bg: d.today?'#22101b':'#161B22', dotBg: d.today?A:'#1b2432', dotColor: d.today?'#2B0518':TXT, dotLabelColor: d.today?'#6b1440':MUT, chev: open?'rotate(180deg)':'rotate(0deg)', maxH: open?'400px':'0px', op: open?'1':'0', drills, onToggle: () => this.toggleDay(d.key) };
+    });
+
+    const allPlans = [
+      { name:'6-Week Velocity', sub:'Safely add 3–4 mph — hip drive, whip & front-side resistance', tag:'ACTIVE', icon:'⚡', grad:'linear-gradient(150deg,#C81E6E,#360a20)', locked:false },
+      { name:'Mastering the Change Up', sub:'Build the 10 mph gap that buckles knees', tag:'6 WEEKS', icon:'🥎', grad:'linear-gradient(150deg,#B0166A,#2a0714)', locked:true },
+      { name:'Advanced Velocity', sub:'D1 weight-room circuits · 55+ mph, ages 15+', tag:'NEXT LEVEL', icon:'🚀', grad:'linear-gradient(150deg,#1E3A5F,#0d1c30)', locked:true },
+      { name:'Fuel to Fire — Mental', sub:'The Next Pitch Mentality handbook', tag:'MINDSET', icon:'🧠', grad:'linear-gradient(150deg,#3a1a3a,#1a0d22)', locked:true },
+      { name:'Diamond Strong Mindset', sub:'Confidence & resilience for every player', tag:'ACADEMY', icon:'💎', grad:'linear-gradient(150deg,#5a1040,#2a0718)', locked:true },
+    ].map(p => ({ ...p, lock: p.locked?'🔒':'', btnBg: p.locked?'rgba(255,255,255,0.14)':'#FF2E93', btnColor: p.locked?'#fff':'#2B0518', btnLabel: p.locked?'Unlock with Pro':'Continue plan', onStart: () => { if (p.locked) this.openSheet('paywall'); else { this.setState({ screen:'train', trainTab:'plan' }); this.showToast('Jumping to your plan 💪'); } } }));
+
+    const microDrills = [
+      { icon:'🌀', name:'Spin ladder', sub:'Build rip on all 4 seams', dur:'4 min' },
+      { icon:'🖐️', name:'Wrist snaps ×50', sub:'Wake up the release', dur:'3 min' },
+      { icon:'🎈', name:'Changeup floaters', sub:'Feel the dead spin', dur:'5 min' },
+      { icon:'🎯', name:'Spot the corners', sub:'10 balls, in/out', dur:'6 min' },
+    ];
+
+    // library
+    const filters = ['All','Fundamentals','Fastball','Changeup','Drills','Mental','Arm Care'];
+    const libFilters = filters.map(f => { const on = s.libFilter===f; return { label:f, bg: on?A:'#161B22', color: on?'#2B0518':MUT, border: on?A:'#263041', onSelect: () => this.setState({ libFilter:f }) }; });
+    const vg = { Fundamentals:'linear-gradient(135deg,#C81E6E,#360a20)', Fastball:'linear-gradient(135deg,#B0166A,#2a0714)', Changeup:'linear-gradient(135deg,#1E3A5F,#0d1c30)', Drills:'linear-gradient(135deg,#5a1040,#220a16)', Mental:'linear-gradient(135deg,#3a1a3a,#1a0d22)', 'Arm Care':'linear-gradient(135deg,#123a2a,#082016)' };
+    const tagCol = { Fundamentals:['#3a1024','#FF77BB'], Fastball:['#3a1024','#FF2E93'], Changeup:['#132a3f','#7fb0e8'], Drills:['#2a1030','#e08bd0'], Mental:['#241a3a','#b28be8'], 'Arm Care':['#0f2a26','#3ad0b0'] };
+    const videoDefs = [
+      { title:'2 Beginner Drills: Arm Path & Accuracy', pitch:'Fundamentals', diff:'Beginner', dur:'8:12', coach:'Coach D · DR3 Fastpitch', locked:false, yt:'ycRB2rvyleA' },
+      { title:'The Reach & Load', pitch:'Fastball', diff:'Beginner', dur:'7:20', coach:'Coach D · sets up your target', locked:false, yt:'ycRB2rvyleA' },
+      { title:'Mastering the Change Up Release', pitch:'Changeup', diff:'Intermediate', dur:'6:12', coach:'Coach D · the knee-buckler gap', locked:false, yt:'ycRB2rvyleA' },
+      { title:'Ground Force & Whip — the Absolutes', pitch:'Drills', diff:'Intermediate', dur:'8:04', coach:'Coach D · #ForearmFire', locked:true, yt:'ycRB2rvyleA' },
+      { title:'SpinToWin: 50 Spins a Day', pitch:'Drills', diff:'All levels', dur:'5:30', coach:'Coach D · daily spin habit', locked:false, yt:'ycRB2rvyleA' },
+      { title:'The Next Pitch Mentality', pitch:'Mental', diff:'All levels', dur:'9:41', coach:'Coach D · Diamond Strong', locked:true, yt:'ycRB2rvyleA' },
+    ];
+    const libVideos = videoDefs.filter(v => s.libFilter==='All' || v.pitch===s.libFilter).map(v => ({ ...v, thumb: vg[v.pitch]||'linear-gradient(135deg,#1E3A5F,#C81E6E)', tagBg:(tagCol[v.pitch]||['#1b2432','#8A97A8'])[0], tagColor:(tagCol[v.pitch]||['#1b2432','#8A97A8'])[1], lockDisplay: v.locked?'block':'none', onOpen: () => { if (v.locked) this.openSheet('paywall'); else this.setState({ screen:'videoDetail', activeVideo:v }); } }));
+
+    // video detail
+    const av = s.activeVideo || videoDefs[1];
+    const vdCol = tagCol[av.pitch]||['#1b2432','#8A97A8'];
+    const vd = { title:av.title, pitch:av.pitch, diff:av.diff, dur:av.dur, coach:av.coach, yt: av.yt || 'ycRB2rvyleA', thumb: vg[av.pitch]||'linear-gradient(135deg,#1E3A5F,#C81E6E)', tagBg:vdCol[0], tagColor:vdCol[1] };
+    const learnState = s.learn.changeup;
+    const learnBtns = [
+      { label: learnState==='learning'?'📚 Learning':'Mark learning', border: learnState==='learning'?'#F5A623':'#263041', bg: learnState==='learning'?'#2a1f10':'#161B22', color: learnState==='learning'?'#F5A623':TXT, onClick: () => this.setLearn('learning') },
+      { label: learnState==='mastered'?'🏅 Mastered':'Mark mastered', border: learnState==='mastered'?'#2FBF71':'#263041', bg: learnState==='mastered'?'#0f2a1c':'#161B22', color: learnState==='mastered'?'#2FBF71':TXT, onClick: () => this.setLearn('mastered') },
+    ];
+    const grips = [ { icon:'✋', label:'4-seam hold', bg:'#12161d' }, { icon:'🤏', label:'Circle grip', bg:'#12161d' }, { icon:'👌', label:'Release', bg:'#12161d' } ];
+    const detailDrills = [ { icon:'🦵', name:'Ground force drive-outs', sub:'Push the rubber, drive to target' }, { icon:'🌀', name:'Whip & wrist snap ×50', sub:'Late wrist — let it rip' }, { icon:'🎯', name:'Reach & load', sub:'Set the target, healthy arm path' } ];
+
+    // film
+    const clips = [
+      { pitch:'Fastball', date:'Jul 1 · 48 mph', thumb:'linear-gradient(160deg,#C81E6E,#360a20)' },
+      { pitch:'Changeup', date:'Jun 28 · 39 mph', thumb:'linear-gradient(160deg,#1E3A5F,#0d1c30)' },
+      { pitch:'Drop', date:'Jun 24', thumb:'linear-gradient(160deg,#3a1024,#1c0714)' },
+      { pitch:'Fastball', date:'Jun 20 · 46 mph', thumb:'linear-gradient(160deg,#123a2a,#082016)' },
+    ].map(c => { const tc = tagCol[c.pitch]||['#1b2432','#8A97A8']; return { ...c, tagBg:tc[0], tagColor:tc[1], onOpen: () => this.nav('analysis') }; });
+
+    // analysis
+    const speedBtns = [0.25,0.5,1].map(v => { const on = s.playSpeed===v; return { label: v+'×', bg: on?A:'#161B22', color: on?'#2B0518':TXT, border: on?A:'#263041', onClick: () => this.setState({ playSpeed:v }) }; });
+
+    // progress charts
+    const speedChart = this.buildLine(s.speedData, 300, 120, 14, 38, 52);
+    const speedLabels = ['Feb','Mar','Apr','May','Jun','Jul','Now'].map(t => ({ t }));
+    const fbChart = this.buildLine([44,45,45,47,48], 300, 110, 12, 32, 50);
+    const cuChart = this.buildLine([36,37,38,38,39], 300, 110, 12, 32, 50);
+    const benchPos = Math.min(96, Math.max(4, ((top - 38) / 18) * 100));
+    const records = [ { label:'Top fastball', value: top+' mph' }, { label:'Longest streak', value:'27 days' }, { label:'Best strike %', value:'68%' }, { label:'Clips filmed', value:'34' } ];
+    const badgeDefs = [
+      { icon:'🔥', name:'12-Day Fire', earned:true }, { icon:'🥎', name:'First Log', earned:true }, { icon:'🎯', name:'Bullseye', earned:true }, { icon:'📹', name:'Film Star', earned:true },
+      { icon:'⚡', name:'50 Club', earned:false }, { icon:'🏆', name:'30 Streak', earned:false }, { icon:'🌀', name:'Spin Master', earned:false }, { icon:'🚀', name:'Rise Legal', earned:false },
+    ].map(b => ({ ...b, bg: b.earned?'linear-gradient(135deg,#3a1024,#1b0713)':'#161B22', filter: b.earned?'none':'grayscale(1)', op: b.earned?'1':'0.4', border: b.earned?'#4a1430':'#263041', labelColor: b.earned?TXT:MUT, onOpen: () => this.showToast(b.earned?(b.name+' earned 🏅'):'Locked — keep training!') }));
+
+    // calendar
+    const calendar = Array.from({ length: 28 }, (_, i) => { const active = i > 6 && (i < 26); const today = i === 25; return { bg: today?A:(active?'#2a0d1e':'#12161d'), color: today?'#2B0518':(active?'#2FBF71':'#3a4658'), mark: active?'●':'' }; });
+
+    // settings
+    const settingsRows = [
+      { icon:'🔔', label:'Daily reminder', value:'6:00 PM', valColor:MUT, onClick: () => this.showToast('Reminder set for 6 PM 🔔') },
+      { icon:'🌙', label:'Theme', value:'Dark', valColor:MUT, onClick: () => this.showToast('Dark mode (kids skew dark)') },
+      { icon:'🎓', label:'My Academy', value:'Next Level', valColor:'#FF77BB', onClick: () => this.showToast('Next Level Pitching Academy 🎓') },
+      { icon:'💬', label:'Ask Coach D', value:'Community', valColor:'#FF77BB', onClick: () => this.showToast('Post in the DR3 community 💬') },
+      { icon:'📏', label:'Units', value:'mph', valColor:MUT, onClick: () => {} },
+      { icon:'👨‍👩‍👧', label:'Family plan', value:'Add player', valColor:A, onClick: () => this.openSheet('paywall') },
+      { icon:'🛡️', label:'Parent controls', value:'', valColor:MUT, onClick: () => this.showToast('COPPA-safe · parent gated') },
+      { icon:'↩️', label:'Sign out', value:'', valColor:MUT, onClick: () => {} },
+    ];
+
+    const proBullets = [ { t:'Prodigy & Next Level Pitching Academies' }, { t:'Every DR3 program — Velocity, Change Up, Bullpen' }, { t:'Unlimited video evaluations & film room' }, { t:'Diamond Strong mental training + Fuel to Fire' } ];
+
+    // onboarding
+    const obSteps = [
+      { kicker:"Welcome to DR3 Fastpitch", title:"Who's setting up today?", cta:'Continue', chips:[{label:"I'm the player",v:'player'},{label:'Parent helping out',v:'parent'}] },
+      { kicker:'Your level', title:'What age group do you pitch?', cta:'Continue', chips:[{label:'10U',v:'10U'},{label:'12U',v:'12U'},{label:'14U',v:'14U'},{label:'16U',v:'16U'},{label:'18U / College',v:'18U'}] },
+      { kicker:'Your goals', title:'What do you want to work on?', cta:'Continue', chips:[{label:'Throw faster',v:'velo'},{label:'Master changeup',v:'cu'},{label:'Better control',v:'ctrl'},{label:'Learn a new pitch',v:'new'}] },
+      { kicker:'Baseline (optional)', title:'How fast do you throw now?', cta:'Continue', chips:[], speed:true },
+      { kicker:'Our promise', title:'We coach one way — the right way.', cta:"Let's go 🥎", chips:[], ir:true },
+    ];
+    const ob = obSteps[s.obStep];
+    const obDots = obSteps.map((_,i) => ({ bg: i <= s.obStep ? A : '#263041' }));
+    const obChips = (ob.chips||[]).map(c => { const on = (s.obStep===1 && s.obLevel===c.v) || (s.obStep===2 && s.obGoals.includes(c.v)); return { label:c.label, border: on?A:'#263041', bg: on?'#3a0f24':'#161B22', color: on?A:TXT, onClick: () => { if (s.obStep===1) this.setState({ obLevel:c.v }); else if (s.obStep===2) this.toggleGoal(c.v); } }; });
+
+    return {
+      isHome: screen==='home', isTrain: screen==='train', isLibrary: screen==='library', isVideoDetail: screen==='videoDetail', isFilm: screen==='film', isAnalysis: screen==='analysis', isProgress: screen==='progress', isSettings: screen==='settings', isOnboarding: screen==='onboarding',
+      tabs, navHeight: navHidden ? '0px' : '88px',
+      soundIcon: s.soundOn ? '🔊' : '🔇', toggleSound: () => this.setState(st => ({ soundOn: !st.soundOn })),
+      streak: s.streak, streakScale: s.streakBump ? 'scale(1.5)' : 'scale(1)',
+      streakDots, homeStats, badgePct: 84, heroPct: 45, heroRingOffset: 138 * (1 - 0.45),
+      goSettings: () => this.nav('settings'), goHome: () => this.nav('home'), goLibrary: () => this.nav('library'),
+      openBenchmark: () => this.openSheet('benchmark'), openLog: () => this.openSheet('log'), openPaywall: () => this.openSheet('paywall'),
+      startSession: () => { this.setState({ screen:'train', trainTab:'plan', openDay:'wed' }); this.showToast("Today's session — let's work 💪"); },
+      openContinueVideo: () => this.setState({ screen:'videoDetail', activeVideo: videoDefs[0] }),
+      trainTabs, trainPlanTab: s.trainTab==='plan', trainAllTab: s.trainTab==='all', trainDrillsTab: s.trainTab==='drills',
+      planPct, weekDays, allPlans, microDrills, startMicroDrill: () => this.showToast('Micro-drill started 🌀 streak safe'),
+      libFilters, libVideos, vd, learnBtns, grips, detailDrills, backFromDetail: () => this.nav('library'),
+      clips, openAnalysis: () => this.nav('analysis'), backFromAnalysis: () => this.nav('film'), saveClip: () => { this.nav('film'); this.showToast('Clip saved to journal 📹'); },
+      scrub: s.scrub, stepBack: () => this.setState(st => ({ scrub: Math.max(0, st.scrub - 8) })), stepFwd: () => this.setState(st => ({ scrub: Math.min(100, st.scrub + 8) })),
+      speedBtns, compare: s.compare, compareDisplay: s.compare ? 'block' : 'none', toolDisplay: s.tool ? 'block' : 'none',
+      toggleTool: () => this.setState(st => ({ tool: !st.tool })), toggleCompare: () => this.setState(st => ({ compare: !st.compare })),
+      drawBorder: s.tool?'#FF2E93':'#263041', drawBg: s.tool?'#3a0f24':'#161B22', drawColor: s.tool?'#FF2E93':TXT,
+      cmpBorder: s.compare?'#2FBF71':'#263041', cmpBg: s.compare?'#0f2a1c':'#161B22', cmpColor: s.compare?'#2FBF71':TXT,
+      topSpeed: top, speedPath: speedChart.path, speedArea: speedChart.area, speedPts: speedChart.pts, speedLabels,
+      fbPath: fbChart.path, cuPath: cuChart.path, benchPos, records, badges: badgeDefs, calendar,
+      settingsRows, startOnboarding: () => this.setState({ screen:'onboarding', obStep:0 }),
+      ob, obDots, obChips, obNext: () => this.obNext(), obSpeed: s.obSpeed,
+      obSpeedDisplay: ob.speed ? 'block' : 'none', obIRDisplay: ob.ir ? 'block' : 'none',
+      obSpeedUp: () => this.setState(st => ({ obSpeed: st.obSpeed + 1 })), obSpeedDown: () => this.setState(st => ({ obSpeed: Math.max(20, st.obSpeed - 1) })),
+      backdropOp: sheet ? '1' : '0', backdropPE: sheet ? 'auto' : 'none', closeSheet: () => this.closeSheet(),
+      logY, benchY, payY, logSpeed: s.logSpeed,
+      speedUp: () => this.setState(st => ({ logSpeed: st.logSpeed + 1 })), speedDown: () => this.setState(st => ({ logSpeed: Math.max(20, st.logSpeed - 1) })),
+      pitchChips: ['Fastball','Changeup','Drop','Curve'].map(p => { const on = s.logPitch===p; return { label:p, border: on?A:'#263041', bg: on?'#3a0f24':'#0e1218', color: on?A:TXT, onClick: () => this.setState({ logPitch:p }) }; }),
+      saveLog: () => this.saveLog(), proBullets,
+      setAnnual: () => this.setState({ planCycle:'annual' }), setMonthly: () => this.setState({ planCycle:'monthly' }),
+      annualBorder: s.planCycle==='annual'?'#FF2E93':'#263041', annualBg: s.planCycle==='annual'?'#3a0f24':'#0e1218',
+      monthlyBorder: s.planCycle==='monthly'?'#FF2E93':'#263041', monthlyBg: s.planCycle==='monthly'?'#3a0f24':'#0e1218',
+      badgeModalOp: s.badgeModal ? '1' : '0', badgeModalPE: s.badgeModal ? 'auto' : 'none', badgeScale: s.badgeScale, confetti: s.confetti, closeBadge: () => this.closeBadge(),
+      toastOp: s.toastVisible ? '1' : '0', toastY: s.toastVisible ? '0px' : '12px', toastMsg: s.toastMsg,
+    };
+  }
+}
+</script>
+
+
+
+</body></html>
