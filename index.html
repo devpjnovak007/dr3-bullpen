@@ -1,33 +1,29 @@
 <!doctype html>
 <!--
   ===========================================================================
-  DR3 BULLPEN TRACKER  —  single-file web app (HTML + CSS + JS in one page)
+  DR3 BULLPEN TRACKER
+  Version: v1.0.0
+  Copyright (c) 2026 DR3 Fastpitch. All Rights Reserved.
 
-  WHAT IT IS
-    A softball/fastpitch "bullpen" pitch-location tracker. The pitcher (or a
-    coach) taps a 4x4-ish board to log each pitch's zone + result, picks a
-    pitch type, then saves the session and reviews stats, trends, and reports.
+  This application and its source code are the proprietary and confidential
+  property of DR3 Fastpitch. Access to this application is provided solely to
+  authorized users under the terms of the DR3 Fastpitch License Agreement and
+  Terms of Service.
 
-  AUTH + DATA
-    Supabase email/password auth, protected by Row Level Security (RLS) so a
-    user only ever reads/writes their own rows. Data lives in three Supabase
-    tables:
-      - sessions        one row per saved bullpen/game (date, type, notes, ...)
-      - pitches         one row per logged pitch (zone, is_strike, type, x/y)
-      - session_videos  optional iCloud video links attached to a session
+  You may NOT copy, modify, distribute, sell, sublicense, reverse engineer, or
+  create derivative works from this application or any portion of its code,
+  design, or content without prior written permission from DR3 Fastpitch.
 
-  VIEWS (one ".view" div is ".active" at a time)
-      - landing   marketing splash with a single call-to-action
-      - auth      sign in / create account
-      - app       the live tracker (board, stats, timer, history, trends)
-      - summary   per-session review (also reused for saved-session detail)
-    Plus a public, read-only SHARE MODE reached via ?share=<token> in the URL,
-    which renders a single shared bullpen with no login (data from an RPC).
+  ABOUT
+  The DR3 Bullpen Tracker is a pitch-tracking and session-review tool for
+  fastpitch softball pitchers and coaches. It allows users to log pitches,
+  review session summaries, and track development over time.
 
-  LAYOUT OF THIS FILE
-      <style>   all CSS, grouped by section header comments
-      <body>    the four view divs + three modals (pitch / session / video)
-      <script type="module">  all logic, grouped by CONFIG/AUTH/TRACKER/...
+  Unauthorized use, reproduction, or distribution of this software may result
+  in civil and criminal penalties and will be prosecuted to the maximum extent
+  possible under law.
+
+  For licensing inquiries, contact DR3 Fastpitch.
   ===========================================================================
 -->
 <html lang="en">
