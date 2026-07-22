@@ -1,3 +1,7 @@
 .env
 *.env
 node_modules/
+
+# Local notes / secrets — keep out of the repo
+DR3 Notes.txt
+*.txt
